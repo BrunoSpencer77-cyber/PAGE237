@@ -1082,7 +1082,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         professionalId: proId,
         planTier: 'pro_monthly'
       });
-      txRef = paymentResult?.transactionRef || `VERIF-2500-${Date.now()}`;
+      if (!paymentResult?.success || paymentResult?.status !== 'COMPLETED') {
+        return { success: false, error: paymentResult?.error || 'Paiement non confirmé par un opérateur. Aucun badge vérifié ne sera activé.' };
+      }
+      txRef = paymentResult.transactionRef;
 
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
@@ -1093,7 +1096,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currency: 'XAF',
         paymentMethod,
         status: 'COMPLETED',
-        providerReference: paymentResult?.providerReference || `MOMO-CM-${Date.now()}`,
+        providerReference: paymentResult.providerReference,
         createdAt: new Date().toISOString()
       };
       setTransactions(prev => [newTx, ...prev]);
@@ -1238,18 +1241,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setProfessionals(prev => [newPro, ...prev]);
     setSelectedProId(newProId);
 
-    // Rule 2: Automatic & Permanent Transition to Administrateur (ADMIN) upon registering enterprise
-    if (currentUser && currentUser.role !== 'SUPER_ADMIN') {
-      setCurrentUser(prev => prev ? { ...prev, role: 'ADMIN' } : null);
-      try {
-        const userDocRef = doc(db, 'users', currentUser.id);
-        updateDoc(userDocRef, { role: 'ADMIN' }).catch(() => {});
-      } catch (e) {
-        // Fallback
-      }
+    // Registering a business must never grant administrative privileges.
+    // The account remains a PROFESSIONAL; ADMIN/SUPER_ADMIN are assigned only
+    // through a trusted administrative process.
+    if (currentUser && currentUser.role === 'CLIENT') {
+      setCurrentUser(prev => prev ? { ...prev, role: 'PROFESSIONAL' } : null);
     }
 
-    addAudit('REGISTER_ENTERPRISE', 'PROFESSIONAL', newProId, `Nouvelle entreprise inscrite : ${newPro.name} (Rang : ${orderIndex}) - Passage au rôle Administrateur`);
+    addAudit('REGISTER_ENTERPRISE', 'PROFESSIONAL', newProId, `Nouvelle entreprise inscrite : ${newPro.name} (Rang : ${orderIndex})`);
     return { success: true, pro: newPro };
   };
 

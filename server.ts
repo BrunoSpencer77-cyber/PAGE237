@@ -90,29 +90,14 @@ async function startServer() {
     res.json(result);
   });
 
-  // 5. Mobile Money Payment Simulation / Initiation with server verification
-  app.post('/api/momo/initiate', (req, res) => {
-    const { amount, currency, operator, phone, professionalId, planTier } = req.body;
-    if (!amount || !phone || !operator) {
-      return res.status(400).json({ success: false, error: 'Paramètres de paiement incomplets.' });
-    }
-
-    const transactionRef = `P237-TX-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-    const invoiceNumber = `FAC-237-${new Date().getFullYear()}-${Math.floor(Math.random() * 90000 + 10000)}`;
-
-    res.json({
-      success: true,
-      transactionRef,
-      invoiceNumber,
-      amount,
-      currency: currency || 'XAF',
-      operator,
-      phone,
-      professionalId,
-      planTier,
-      status: 'COMPLETED',
-      providerReference: `MOMO-CM-${Date.now()}`,
-      timestamp: new Date().toISOString()
+  // 5. Mobile Money payments are intentionally disabled until a real provider
+  // (MTN MoMo / Orange Money or an authorized aggregator) is configured.
+  // Never report a payment as completed without a verified provider callback.
+  app.post('/api/momo/initiate', (_req, res) => {
+    res.status(503).json({
+      success: false,
+      status: 'UNAVAILABLE',
+      error: 'Paiement Mobile Money temporairement indisponible. Aucun montant ne sera débité. Réessayez après activation du partenaire de paiement.'
     });
   });
 

@@ -108,7 +108,9 @@ export async function syncUserWithFirestore(
         assignedRole = overrideRole;
       } else if (existingData.role) {
         const r = String(existingData.role).toUpperCase();
-        if (r === 'ADMIN' || r === 'ADMINISTRATEUR' || r === 'PROFESSIONAL') {
+        if (r === 'PROFESSIONAL') {
+          assignedRole = 'PROFESSIONAL';
+        } else if (r === 'ADMIN' || r === 'ADMINISTRATEUR') {
           assignedRole = 'ADMIN';
         } else if (r === 'SUPER_ADMIN') {
           assignedRole = isSuperAdmin ? 'SUPER_ADMIN' : 'CLIENT';
@@ -120,7 +122,7 @@ export async function syncUserWithFirestore(
       // Update only lastLogin, DO NOT OVERWRITE ROLE
       await updateDoc(userDocRef, {
         lastLogin: serverTimestamp(),
-        displayName: firebaseUser.displayName || existingData.displayName || (assignedRole === 'ADMIN' ? 'Administrateur' : 'Client'),
+        displayName: firebaseUser.displayName || existingData.displayName || (assignedRole === 'ADMIN' ? 'Administrateur' : assignedRole === 'PROFESSIONAL' ? 'Professionnel' : 'Client'),
         photoURL: firebaseUser.photoURL || existingData.photoURL || null
       });
 
@@ -142,7 +144,7 @@ export async function syncUserWithFirestore(
         uid,
         email: email || null,
         phoneNumber: firebaseUser.phoneNumber || null,
-        displayName: firebaseUser.displayName || (assignedRole === 'SUPER_ADMIN' ? 'Bruno Spencer (Super Admin)' : assignedRole === 'ADMIN' ? 'Administrateur' : 'Client PAGE_237'),
+        displayName: firebaseUser.displayName || (assignedRole === 'SUPER_ADMIN' ? 'Bruno Spencer (Super Admin)' : assignedRole === 'ADMIN' ? 'Administrateur' : assignedRole === 'PROFESSIONAL' ? 'Professionnel PAGE_237' : 'Client PAGE_237'),
         photoURL: firebaseUser.photoURL || null,
         provider,
         role: assignedRole,
