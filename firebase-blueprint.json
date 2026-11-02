@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with role-based access control and contact information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["VISITOR", "CLIENT", "PROFESSIONAL", "MODERATOR", "ADMIN", "SUPER_ADMIN"] },
+        "phoneNumber": { "type": "string", "maxLength": 25 },
+        "photoURL": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "email", "role"]
+    },
+    "Professional": {
+      "title": "Professional",
+      "description": "Cameroonian business or service provider profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "slug": { "type": "string" },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "city": { "type": "string", "maxLength": 100 },
+        "neighborhood": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string" },
+        "website": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["NOT_SUBMITTED", "PENDING", "UNDER_REVIEW", "INFO_REQUESTED", "APPROVED", "REJECTED", "SUSPENDED"] },
+        "verificationDecisionReason": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "planTier": { "type": "string", "enum": ["free", "pro_monthly", "pro_quarterly", "pro_annual"] },
+        "planExpiresAt": { "type": "string" },
+        "isSponsored": { "type": "boolean" },
+        "businessHours": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "name", "category", "city"]
+    },
+    "Establishment": {
+      "title": "Establishment",
+      "description": "Physical branch or secondary location of a professional",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "address": { "type": "string", "maxLength": 250 },
+        "city": { "type": "string", "maxLength": 100 },
+        "neighborhood": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "professionalId", "name", "city"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Service item offered by a professional with pricing and booking settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "priceXAF": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "isQuoteRequired": { "type": "boolean" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "professionalId", "title", "priceXAF"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Service appointment request between client and professional",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED", "COMPLETED"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "clientId", "professionalId", "serviceId", "date", "status"]
+    },
+    "QuoteRequest": {
+      "title": "QuoteRequest",
+      "description": "Quotation request submitted by a client to a professional",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "serviceTitle": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "budgetXAF": { "type": "number" },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "clientEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ANSWERED", "CLOSED"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "clientId", "professionalId", "serviceTitle", "description", "status"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct chat conversation between two participants",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "participantIds": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "participantIds"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Private message inside a conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "conversationId", "senderId", "text"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and evaluation of a business",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "professionalId": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "proReply": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["APPROVED", "PENDING", "FLAGGED", "HIDDEN"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "clientId", "professionalId", "rating", "comment", "status"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Professional visibility subscription record with 7-day grace period logic",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "duration": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL"] },
+        "amountXAF": { "type": "number" },
+        "currency": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "gracePeriodEndDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "GRACE_PERIOD", "SUSPENDED", "EXPIRED"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PAID", "FAILED"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "professionalId", "planId", "amountXAF", "status"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Monetary payment transaction record (MTN MoMo, Orange Money, etc.)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "reference": { "type": "string" },
+        "userId": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["MTN_MOMO", "ORANGE_MONEY", "CASH", "BANK_TRANSFER"] },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED", "FAILED", "REFUNDED"] },
+        "providerReference": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "reference", "amount", "currency", "status"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Official billing invoice for pro services or subscriptions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "userId": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["PAID", "UNPAID", "CANCELLED"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "invoiceNumber", "amount", "status"]
+    },
+    "AdvertisingCampaign": {
+      "title": "AdvertisingCampaign",
+      "description": "Sponsored banner or featured directory spot",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "professionalId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 100 },
+        "bannerUrl": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "placement": { "type": "string", "enum": ["HERO", "CATEGORY_TOP", "SIDEBAR"] },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "priceXAF": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING_APPROVAL", "ACTIVE", "PAUSED", "EXPIRED", "REJECTED"] },
+        "clicksCount": { "type": "number" },
+        "impressionsCount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "professionalId", "title", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative actions and security event audit trail",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "adminId": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "adminId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles with roles and account settings"
+    },
+    "/professionals/{professionalId}": {
+      "schema": "Professional",
+      "description": "Directory of verified and listed Cameroonian professionals"
+    },
+    "/establishments/{establishmentId}": {
+      "schema": "Establishment",
+      "description": "Branch locations of businesses"
+    },
+    "/services/{serviceId}": {
+      "schema": "Service",
+      "description": "Individual services catalog for professionals"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Client reservation requests"
+    },
+    "/quoteRequests/{quoteId}": {
+      "schema": "QuoteRequest",
+      "description": "Client requests for price quotation"
+    },
+    "/conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "Messaging threads"
+    },
+    "/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Individual chat messages"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Ratings and reviews left by clients"
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": "Subscription",
+      "description": "Professional subscriptions and grace period logs"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Payment transactions via Mobile Money or cash"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Invoices generated for platform services"
+    },
+    "/advertisingCampaigns/{campaignId}": {
+      "schema": "AdvertisingCampaign",
+      "description": "Sponsored ads and featured slots"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Immutable administrative audit trail"
+    }
+  }
+}
