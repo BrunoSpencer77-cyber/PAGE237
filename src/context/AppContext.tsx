@@ -17,7 +17,7 @@ import {
 import { soundManager } from '../utils/audioNotification';
 import { auth, db, syncUserWithFirestore, SUPER_ADMIN_EMAIL } from '../config/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, updateDoc, collection, addDoc } from 'firebase/firestore';
+import { doc, updateDoc, collection, addDoc, setDoc, onSnapshot, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
 
 interface AppContextType {
   currentUser: User | null;
@@ -261,10 +261,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch (err) {
           console.warn('Sync auth user on state change error:', err);
         }
+      } else {
+        setCurrentUser(null);
       }
     });
     return () => unsubscribe();
   }, []);
+
+  // Synchronisation temps réel des conversations du compte connecté.
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!db || !uid || currentUser?.id !== uid) {
+      setConversations([]);
+      setMessages([]);
+      return;
+    }
+
+    const conversationsQuery = query(
+      collection(db, 'conversations'),
+      where('participantIds', 'array-contains', uid)
+    );
+    const unsubscribeConversations = onSnapshot(conversationsQuery, (snapshot) => {
+      const rows: Conversation[] = snapshot.docs.map((item) => {
+        const data = item.data();
+        const lastMessageAt = data.lastMessageAt?.toDate
+          ? data.lastMessageAt.toDate().toISOString()
+          : (typeof data.lastMessageAt === 'string' ? data.lastMessageAt : new Date().toISOString());
+        return { ...data, id: item.id, lastMessageAt } as Conversation;
+      });
+      rows.sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+      setConversations(rows);
+    }, (error) => console.warn('Erreur de synchronisation des conversations:', error));
+
+    return () => unsubscribeConversations();
+  }, [currentUser?.id]);
+
+  // Écoute les messages uniquement dans les conversations auxquelles l'utilisateur participe.
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!db || !uid || currentUser?.id !== uid || conversations.length === 0) {
+      setMessages([]);
+      return;
+    }
+    const messageRows = new Map<string, Message>();
+    const unsubscribers = conversations.map((conversation) => {
+      const messagesQuery = query(
+        collection(db, 'conversations', conversation.id, 'messages'),
+        orderBy('createdAt', 'asc')
+      );
+      return onSnapshot(messagesQuery, (snapshot) => {
+        for (const [key, value] of messageRows.entries()) {
+          if (value.conversationId === conversation.id) messageRows.delete(key);
+        }
+        snapshot.docs.forEach((item) => {
+          const data = item.data();
+          const createdAt = data.createdAt?.toDate
+            ? data.createdAt.toDate().toISOString()
+            : (typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString());
+          messageRows.set(item.id, { ...data, id: item.id, conversationId: conversation.id, createdAt } as Message);
+        });
+        setMessages(Array.from(messageRows.values()).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      }, (error) => console.warn('Erreur de synchronisation des messages:', error));
+    });
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [currentUser?.id, conversations]);
 
   // Data states
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
@@ -369,85 +429,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   ]);
 
-  // Initial Conversations & Messages (WhatsApp 1-to-1 Private Threads)
-  const [conversations, setConversations] = useState<Conversation[]>([
-    {
-      id: 'conv-1',
-      participantIds: ['usr-client-1', 'user-pro-1'],
-      participantNames: { 'usr-client-1': 'Marc Kamdem', 'user-pro-1': 'Clinique Medix Akwa' },
-      participantAvatars: {
-        'usr-client-1': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&q=80',
-        'user-pro-1': 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=100&h=100&fit=crop&q=80'
-      },
-      participantRoles: { 'usr-client-1': 'Client', 'user-pro-1': 'Professionnel Santé' },
-      professionalId: 'pro-1',
-      lastMessageText: 'Parfait, votre rendez-vous du 25 mars est bien confirmé.',
-      lastMessageAt: '2025-02-20T10:05:00Z',
-      unreadCount: 0
-    },
-    {
-      id: 'conv-2',
-      participantIds: ['usr-client-1', 'usr-super-1'],
-      participantNames: { 'usr-client-1': 'Marc Kamdem', 'usr-super-1': 'Bruno Spencer (Super Admin)' },
-      participantAvatars: {
-        'usr-client-1': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&q=80',
-        'usr-super-1': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&q=80'
-      },
-      participantRoles: { 'usr-client-1': 'Client', 'usr-super-1': 'Super Admin (+237)' },
-      lastMessageText: 'Bonjour Marc, l\'assistance PAGE_237 est disponible pour votre facture et QR code.',
-      lastMessageAt: '2025-02-20T11:20:00Z',
-      unreadCount: 1
-    },
-    {
-      id: 'conv-3',
-      participantIds: ['user-pro-1', 'usr-super-1'],
-      participantNames: { 'user-pro-1': 'Clinique Medix Akwa', 'usr-super-1': 'Bruno Spencer (Super Admin)' },
-      participantAvatars: {
-        'user-pro-1': 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=100&h=100&fit=crop&q=80',
-        'usr-super-1': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&q=80'
-      },
-      participantRoles: { 'user-pro-1': 'Professionnel Santé', 'usr-super-1': 'Super Admin (+237)' },
-      professionalId: 'pro-1',
-      lastMessageText: 'Votre abonnement Pro annuel a bien été activé avec le lecteur QR code.',
-      lastMessageAt: '2025-02-19T14:10:00Z',
-      unreadCount: 0
-    }
-  ]);
-
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'msg-1',
-      conversationId: 'conv-1',
-      senderId: 'usr-client-1',
-      senderName: 'Marc Kamdem',
-      text: 'Bonjour Docteur, est-il nécessaire d\'être à jeun pour le bilan sanguin ?',
-      createdAt: '2025-02-20T09:45:00Z'
-    },
-    {
-      id: 'msg-2',
-      conversationId: 'conv-1',
-      senderId: 'user-pro-1',
-      senderName: 'Clinique Medix Akwa',
-      text: 'Bonjour Marc, oui, un jeûne de 8h est recommandé pour la glycémie et le profil lipidique.',
-      createdAt: '2025-02-20T09:55:00Z'
-    },
-    {
-      id: 'msg-3',
-      conversationId: 'conv-1',
-      senderId: 'user-pro-1',
-      senderName: 'Clinique Medix Akwa',
-      text: 'Parfait, votre rendez-vous du 25 mars est bien confirmé.',
-      createdAt: '2025-02-20T10:05:00Z'
-    },
-    {
-      id: 'msg-4',
-      conversationId: 'conv-2',
-      senderId: 'usr-super-1',
-      senderName: 'Bruno Spencer (Super Admin)',
-      text: 'Bonjour Marc, l\'assistance PAGE_237 est disponible pour votre facture et QR code.',
-      createdAt: '2025-02-20T11:20:00Z'
-    }
-  ]);
+  // Les conversations et messages proviennent exclusivement de Firestore.
+  // Aucun échange de démonstration n'est affiché aux utilisateurs connectés.
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
 
   // Chat Drawer & active contact state
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
@@ -805,108 +790,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // WhatsApp-style 1-to-1 Private Message Sender + Notification Trigger
-  const sendMessage = (convoId: string, text: string, targetProId?: string) => {
-    let actualConvoId = convoId;
+  // Envoi réel : les messages sont enregistrés dans la sous-collection Firestore.
+  const sendMessage = async (convoId: string, text: string, targetProId?: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!db || !uid || !currentUser || currentUser.id !== uid) {
+      console.warn('Connectez-vous pour envoyer un message.');
+      return;
+    }
+
     const targetPro = professionals.find(p => p.id === targetProId);
+    let conversation = convoId ? conversations.find(c => c.id === convoId) : undefined;
+    if (conversation && !conversation.participantIds.includes(uid)) {
+      console.warn('Accès refusé à cette conversation.');
+      return;
+    }
 
-    if (!actualConvoId) {
-      // Find or create strictly 1-to-1 conversation
-      const existing = conversations.find(c => 
-        currentUser && c.participantIds.includes(currentUser.id) &&
-        (c.professionalId === targetProId || (targetPro && c.participantIds.includes(targetPro.userId)))
+    if (!conversation && targetPro) {
+      conversation = conversations.find(c =>
+        c.participantIds.includes(uid) && c.participantIds.includes(targetPro.userId)
       );
+    }
 
-      if (existing) {
-        actualConvoId = existing.id;
-      } else {
-        const contactId = targetPro?.userId || 'usr-super-1';
-        const contactName = targetPro?.name || 'Bruno Spencer (Super Admin)';
-        const contactAvatar = targetPro?.logoUrl || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&q=80';
-
-        const newC: Conversation = {
-          id: `conv-${Date.now()}`,
-          participantIds: [currentUser?.id || 'usr-client-1', contactId],
-          participantNames: {
-            [currentUser?.id || 'usr-client-1']: currentUser?.displayName || 'Moi',
-            [contactId]: contactName
-          },
-          participantAvatars: {
-            [currentUser?.id || 'usr-client-1']: currentUser?.photoURL || '',
-            [contactId]: contactAvatar
-          },
-          participantRoles: {
-            [currentUser?.id || 'usr-client-1']: currentUser?.role || 'CLIENT',
-            [contactId]: targetPro ? 'PROFESSIONAL' : 'SUPER_ADMIN'
-          },
-          professionalId: targetProId,
-          lastMessageText: text || 'Nouvelle conversation démarrée',
-          lastMessageAt: new Date().toISOString(),
-          unreadCount: 0
-        };
-        setConversations(prev => [newC, ...prev]);
-        actualConvoId = newC.id;
+    if (!conversation) {
+      const contactId = targetPro?.userId || activeChatRecipient?.id;
+      if (!contactId || contactId === uid) return;
+      const contactName = targetPro?.name || activeChatRecipient?.name || 'Contact';
+      const conversationRef = doc(collection(db, 'conversations'));
+      const newConversation: Omit<Conversation, 'id'> = {
+        participantIds: [uid, contactId],
+        participantNames: { [uid]: currentUser.displayName, [contactId]: contactName },
+        participantAvatars: { [uid]: currentUser.photoURL || '', [contactId]: targetPro?.logoUrl || activeChatRecipient?.avatar || '' },
+        participantRoles: { [uid]: currentUser.role, [contactId]: targetPro ? 'PROFESSIONAL' : (activeChatRecipient?.role || 'UTILISATEUR') },
+        professionalId: targetProId,
+        lastMessageText: '',
+        lastMessageAt: new Date().toISOString(),
+        unreadCount: 0
+      };
+      try {
+        await setDoc(conversationRef, {
+          ...newConversation,
+          lastMessageAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        conversation = { ...newConversation, id: conversationRef.id };
+      } catch (error) {
+        console.error('Impossible de créer la conversation:', error);
+        return;
       }
     }
 
     if (!text.trim()) return;
-
-    const newMsg: Message = {
-      id: `msg-${Date.now()}`,
-      conversationId: actualConvoId,
-      senderId: currentUser?.id || 'usr-client-1',
-      senderName: currentUser?.displayName || 'Utilisateur',
-      text,
-      createdAt: new Date().toISOString()
-    };
-    setMessages(prev => [...prev, newMsg]);
-
-    setConversations(prev => prev.map(c => 
-      c.id === actualConvoId ? { ...c, lastMessageText: text, lastMessageAt: new Date().toISOString() } : c
-    ));
-
-    // Simulate realistic Cameroon response & Notification after 1.8 seconds
-    setTimeout(() => {
-      const convo = conversations.find(c => c.id === actualConvoId);
-      const otherId = convo?.participantIds.find(id => id !== currentUser?.id) || 'usr-super-1';
-      const otherName = convo?.participantNames?.[otherId] || 'Assistant PAGE_237';
-
-      const replies = [
-        `Bonjour ${currentUser?.displayName || ''}, bien reçu votre message ! Nous confirmons votre demande.`,
-        `Merci pour votre message. Vos détails et la facture QR Code sont bien enregistrés.`,
-        `Parfait ! Nous sommes situés au Cameroun et disponibles à l'adresse indiquée sur la carte.`
-      ];
-      const replyText = replies[Math.floor(Math.random() * replies.length)];
-
-      const replyMsg: Message = {
-        id: `msg-${Date.now() + 1}`,
-        conversationId: actualConvoId,
-        senderId: otherId,
-        senderName: otherName,
-        text: replyText,
-        createdAt: new Date().toISOString()
-      };
-
-      setMessages(prev => [...prev, replyMsg]);
-      setConversations(prev => prev.map(c => 
-        c.id === actualConvoId ? { 
-          ...c, 
-          lastMessageText: replyText, 
-          lastMessageAt: new Date().toISOString(),
-          unreadCount: (c.unreadCount || 0) + 1 
-        } : c
-      ));
-
-      // Trigger audio chime and toast notification
-      soundManager.playMessageChime();
-      setActiveNotification({
-        id: `notif-${Date.now()}`,
-        title: `Nouveau message de ${otherName}`,
-        message: replyText,
-        fromName: otherName,
-        conversationId: actualConvoId
+    try {
+      await addDoc(collection(db, 'conversations', conversation.id, 'messages'), {
+        conversationId: conversation.id,
+        senderId: uid,
+        senderName: currentUser.displayName,
+        text: text.trim(),
+        createdAt: serverTimestamp()
       });
-    }, 1800);
+      await updateDoc(doc(db, 'conversations', conversation.id), {
+        lastMessageText: text.trim(),
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    } catch (error) {
+      console.error('Échec de l’envoi du message:', error);
+    }
   };
 
   const openChatWith = (targetUserIdOrProId: string, name?: string) => {
