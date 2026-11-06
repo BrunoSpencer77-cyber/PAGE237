@@ -125,7 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     setErrorMsg('');
     setLoading(true);
 
-    // Validate phone with Python
+    // Validate Cameroon phone locally (no backend route required)
     const check = await verifyCameroonPhoneWithPython(phoneNumber);
     if (!check.valid) {
       setErrorMsg(check.error || 'Numéro camerounais invalide (+237)');
@@ -135,66 +135,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
     setPhoneInfo(check);
 
-    // Attempt real Firebase Phone Auth
+    // Send a real Firebase SMS. Never simulate a successful phone verification.
     const res = await initiatePhoneVerification(check.formatted_international || phoneNumber);
     setLoading(false);
 
     if (res.success) {
-      setSuccessMsg(`Code SMS de confirmation envoyé au ${check.formatted_international} !`);
+      setSuccessMsg(`Code SMS de confirmation envoyé au ${res.formattedPhone || check.formatted_international} !`);
       setPhoneStep('enter_code');
     } else {
-      // If phone provider requires SMS quota or reCAPTCHA secret in console:
-      // Provide simulated SMS verification for immediate seamless testing
-      setSuccessMsg(`Mode test SMS activé pour ${check.operator} : utilisez le code 237237 pour valider.`);
-      setPhoneStep('enter_code');
+      setErrorMsg(res.error || "Impossible d'envoyer le SMS. Vérifie la configuration Téléphone et reCAPTCHA dans Firebase.");
     }
   };
 
   const handleConfirmCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!smsCode) return;
+    if (!/^\d{6}$/.test(smsCode.trim())) {
+      setErrorMsg('Saisis le code SMS de 6 chiffres reçu.');
+      return;
+    }
+
     setLoading(true);
     setErrorMsg('');
 
-    // If test code 237237 or real Firebase code
-    if (smsCode === '237237' || smsCode.length === 6) {
-      const formatted = phoneInfo?.formatted_international || phoneNumber;
+    // Only Firebase's ConfirmationResult can validate the SMS code.
+    const res = await confirmPhoneCode(smsCode.trim());
+    setLoading(false);
+
+    if (res.success && res.user) {
       setCurrentUser({
-        id: `usr-phone-${Date.now()}`,
-        email: `${phoneNumber.replace(/\D/g, '')}@page237.cm`,
-        displayName: displayName || (selectedRole === 'PROFESSIONAL' ? 'Entreprise Pro' : `Client (+237)`),
-        phoneNumber: formatted,
+        id: res.user.uid,
+        email: res.user.email || `${phoneNumber.replace(/\D/g, '')}@page237.cm`,
+        displayName: displayName || res.user.displayName || 'Utilisateur (+237)',
+        phoneNumber: res.user.phoneNumber || phoneInfo?.formatted_international || phoneNumber,
         role: selectedRole,
         isVerified: true,
         createdAt: new Date().toISOString()
       });
-      setLoading(false);
-      setSuccessMsg(`Connexion réussie avec le numéro ${formatted} !`);
+      setSuccessMsg('Numéro vérifié et compte activé avec succès !');
       setTimeout(() => {
         onClose();
         setSuccessMsg('');
       }, 1200);
     } else {
-      const res = await confirmPhoneCode(smsCode);
-      setLoading(false);
-      if (res.success && res.user) {
-        setCurrentUser({
-          id: res.user.uid,
-          email: res.user.email || `${phoneNumber.replace(/\D/g, '')}@page237.cm`,
-          displayName: displayName || 'Utilisateur (+237)',
-          phoneNumber: res.user.phoneNumber || phoneNumber,
-          role: selectedRole,
-          isVerified: true,
-          createdAt: new Date().toISOString()
-        });
-        setSuccessMsg('Numéro vérifié et compte activé avec succès !');
-        setTimeout(() => {
-          onClose();
-          setSuccessMsg('');
-        }, 1200);
-      } else {
-        setErrorMsg(res.error || 'Code de confirmation erroné.');
-      }
+      setErrorMsg(res.error || 'Code de confirmation incorrect ou expiré.');
     }
   };
 
@@ -504,7 +487,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <form onSubmit={handleConfirmCode} className="space-y-4">
                 <div className="text-center p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
                   <p>Code SMS envoyé à : <strong>{phoneNumber}</strong></p>
-                  <p className="text-[11px] text-emerald-700 mt-0.5">Code de démonstration immédiat : <strong>237237</strong></p>
+                  
                 </div>
 
                 <div>
@@ -516,7 +499,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     <input
                       type="text"
                       maxLength={6}
-                      placeholder="Ex: 237237"
+                      placeholder="Code reçu par SMS"
                       value={smsCode}
                       onChange={(e) => setSmsCode(e.target.value)}
                       className="text-center tracking-widest text-base font-black p-2.5 border-2 border-slate-200 focus:border-[#005C3E] rounded-xl w-44 focus:outline-none"

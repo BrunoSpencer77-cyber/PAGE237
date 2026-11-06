@@ -241,6 +241,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeView, setActiveView] = useState<string>('home');
   const [selectedProId, setSelectedProId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
 
   // Sync Firebase Auth session with Firestore on boot
   useEffect(() => {
@@ -431,9 +433,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Les conversations et messages proviennent exclusivement de Firestore.
   // Aucun échange de démonstration n'est affiché aux utilisateurs connectés.
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-
   // Chat Drawer & active contact state
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
   const [activeChatRecipient, setActiveChatRecipient] = useState<{ id: string; name: string; avatar?: string; role?: string; phone?: string } | null>(null);

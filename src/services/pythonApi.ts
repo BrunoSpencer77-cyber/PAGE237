@@ -27,30 +27,74 @@ export interface AntiFraudResult {
   error?: string;
 }
 
+/**
+ * Validate a Cameroon phone number locally.
+ * This must not depend on /api/python/verify-phone: Vite's frontend-only
+ * dev server does not expose the Express/Python API routes.
+ */
 export async function verifyCameroonPhoneWithPython(phone: string): Promise<PhoneValidationResult> {
-  try {
-    const res = await fetch('/api/python/verify-phone', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      return { valid: false, error: err.error || 'Erreur de validation du numéro' };
-    }
-    return await res.json();
-  } catch (err: any) {
-    // Client-side fallback if server offline
-    const digits = phone.replace(/\D/g, '');
-    const valid = digits.length >= 9;
+  const raw = String(phone || '').trim();
+  const digits = raw.replace(/\D/g, '');
+
+  let nationalNumber = digits;
+  if (digits.startsWith('00237') && digits.length === 14) {
+    nationalNumber = digits.slice(5);
+  } else if (digits.startsWith('237') && digits.length === 12) {
+    nationalNumber = digits.slice(3);
+  }
+
+  if (!/^\d{9}$/.test(nationalNumber)) {
     return {
-      valid,
-      error: valid ? undefined : 'Numéro camerounais incomplet (+237)',
-      formatted_international: phone,
-      operator: digits.startsWith('67') ? 'MTN Cameroon' : digits.startsWith('69') ? 'Orange Cameroun' : 'Cameroun Mobile',
-      momo_supported: true
+      valid: false,
+      raw,
+      error: 'Le numéro camerounais doit comporter 9 chiffres après +237 (ex. 699123456).'
     };
   }
+
+  const prefix2 = nationalNumber.slice(0, 2);
+  const prefix3 = Number(nationalNumber.slice(0, 3));
+
+  let operator = 'Opérateur mobile camerounais';
+  let momoSupported = false;
+  let walletType: string | undefined;
+
+  if (
+    prefix2 === '67' ||
+    (prefix3 >= 650 && prefix3 <= 654) ||
+    (prefix3 >= 680 && prefix3 <= 683)
+  ) {
+    operator = 'MTN Cameroon';
+    momoSupported = true;
+    walletType = 'MTN Mobile Money';
+  } else if (
+    prefix2 === '69' ||
+    (prefix3 >= 655 && prefix3 <= 659)
+  ) {
+    operator = 'Orange Cameroun';
+    momoSupported = true;
+    walletType = 'Orange Money';
+  } else if (prefix2 === '66') {
+    operator = 'Nexttel Cameroun';
+    walletType = 'Possa Nexttel';
+  } else if (['62', '22', '23', '24'].includes(prefix2)) {
+    operator = 'Camtel (Blue / Fixe)';
+    walletType = 'Blue Money';
+  }
+
+  const formattedLocal = `${nationalNumber[0]} ${nationalNumber.slice(1, 3)} ${nationalNumber.slice(3, 5)} ${nationalNumber.slice(5, 7)} ${nationalNumber.slice(7, 9)}`;
+
+  return {
+    valid: true,
+    raw,
+    national_number: nationalNumber,
+    formatted_international: `+237 ${formattedLocal}`,
+    formatted_local: formattedLocal,
+    operator,
+    momo_supported: momoSupported,
+    wallet_type: walletType,
+    country: 'Cameroun',
+    calling_code: '+237'
+  };
 }
 
 export async function evaluateAntiFraudWithPython(payload: {

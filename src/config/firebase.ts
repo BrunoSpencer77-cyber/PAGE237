@@ -252,6 +252,7 @@ export async function registerWithEmail(emailInput: string, passwordInput: strin
 
 // 4. Phone Sign-In helper (SMS OTP +237)
 let confirmationResultGlobal: ConfirmationResult | null = null;
+let recaptchaVerifierGlobal: RecaptchaVerifier | null = null;
 
 export async function initiatePhoneVerification(phoneNumber: string, recaptchaContainerId = 'recaptcha-container') {
   try {
@@ -262,21 +263,30 @@ export async function initiatePhoneVerification(phoneNumber: string, recaptchaCo
       else clean = '+237' + clean;
     }
 
-    const verifier = new RecaptchaVerifier(auth, recaptchaContainerId, {
+    // Reset any previous verifier before creating a fresh reCAPTCHA widget.
+    if (recaptchaVerifierGlobal) {
+      recaptchaVerifierGlobal.clear();
+      recaptchaVerifierGlobal = null;
+    }
+
+    recaptchaVerifierGlobal = new RecaptchaVerifier(auth, recaptchaContainerId, {
       size: 'invisible',
       callback: () => {
         // reCAPTCHA solved
       }
     });
 
-    const confirmationResult = await signInWithPhoneNumber(auth, clean, verifier);
+    const confirmationResult = await signInWithPhoneNumber(auth, clean, recaptchaVerifierGlobal);
     confirmationResultGlobal = confirmationResult;
     return { success: true, formattedPhone: clean };
   } catch (error: any) {
+    recaptchaVerifierGlobal?.clear();
+    recaptchaVerifierGlobal = null;
+    confirmationResultGlobal = null;
     console.warn('Phone Sign-In notice:', error);
-    return { 
-      success: false, 
-      error: error.message || 'Erreur lors de l\'envoi du code SMS.' 
+    return {
+      success: false,
+      error: error.message || "Erreur lors de l'envoi du code SMS."
     };
   }
 }
@@ -287,6 +297,9 @@ export async function confirmPhoneCode(code: string) {
       throw new Error('Aucune demande de vérification par téléphone en cours.');
     }
     const result = await confirmationResultGlobal.confirm(code);
+    confirmationResultGlobal = null;
+    recaptchaVerifierGlobal?.clear();
+    recaptchaVerifierGlobal = null;
     const synced = await syncUserWithFirestore(result.user, 'phone');
     return { success: true, user: result.user, profile: synced };
   } catch (error: any) {
