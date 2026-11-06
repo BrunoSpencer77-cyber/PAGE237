@@ -250,56 +250,87 @@ export async function registerWithEmail(emailInput: string, passwordInput: strin
   }
 }
 
-// 4. Phone Sign-In helper (SMS OTP +237)
+// 4. Phone Sign-In helper (real Firebase SMS OTP +237)
 let confirmationResultGlobal: ConfirmationResult | null = null;
-let recaptchaVerifierGlobal: RecaptchaVerifier | null = null;
+let phoneRecaptchaVerifier: RecaptchaVerifier | null = null;
+let phoneRecaptchaElement: HTMLElement | null = null;
+
+/** Clear the verifier when the auth modal closes or its DOM element is removed. */
+export function clearPhoneRecaptcha() {
+  if (phoneRecaptchaVerifier) {
+    phoneRecaptchaVerifier.clear();
+  }
+  phoneRecaptchaVerifier = null;
+  phoneRecaptchaElement = null;
+  confirmationResultGlobal = null;
+}
+
+function getPhoneRecaptchaVerifier(containerId: string): RecaptchaVerifier {
+  const element = document.getElementById(containerId);
+  if (!element) {
+    throw new Error('Le conteneur reCAPTCHA est introuvable. Fermez puis rouvrez le formulaire.');
+  }
+
+  // Reuse the verifier for the same mounted element. Creating another verifier
+  // on an already-rendered element causes "reCAPTCHA has already been rendered".
+  if (phoneRecaptchaVerifier && phoneRecaptchaElement === element) {
+    return phoneRecaptchaVerifier;
+  }
+
+  clearPhoneRecaptcha();
+  phoneRecaptchaElement = element;
+  phoneRecaptchaVerifier = new RecaptchaVerifier(auth, element, {
+    size: 'invisible',
+    callback: () => undefined,
+    'expired-callback': () => {
+      confirmationResultGlobal = null;
+    }
+  });
+  return phoneRecaptchaVerifier;
+}
 
 export async function initiatePhoneVerification(phoneNumber: string, recaptchaContainerId = 'recaptcha-container') {
   try {
-    // Format E.164 phone number for Cameroon +237
-    let clean = phoneNumber.replace(/[\s\-\(\)]/g, '');
-    if (!clean.startsWith('+')) {
-      if (clean.startsWith('237')) clean = '+' + clean;
-      else clean = '+237' + clean;
+    const digits = phoneNumber.replace(/\D/g, '');
+    const nationalNumber = digits.startsWith('237') && digits.length === 12 ? digits.slice(3) : digits;
+    if (!/^\d{9}$/.test(nationalNumber)) {
+      throw new Error('Saisissez un numéro camerounais valide de 9 chiffres après +237.');
     }
-
-    // Reset any previous verifier before creating a fresh reCAPTCHA widget.
-    if (recaptchaVerifierGlobal) {
-      recaptchaVerifierGlobal.clear();
-      recaptchaVerifierGlobal = null;
-    }
-
-    recaptchaVerifierGlobal = new RecaptchaVerifier(auth, recaptchaContainerId, {
-      size: 'invisible',
-      callback: () => {
-        // reCAPTCHA solved
-      }
-    });
-
-    const confirmationResult = await signInWithPhoneNumber(auth, clean, recaptchaVerifierGlobal);
+    const clean = `+237${nationalNumber}`;
+    const verifier = getPhoneRecaptchaVerifier(recaptchaContainerId);
+    confirmationResultGlobal = null;
+    const confirmationResult = await signInWithPhoneNumber(auth, clean, verifier);
     confirmationResultGlobal = confirmationResult;
     return { success: true, formattedPhone: clean };
   } catch (error: any) {
-    recaptchaVerifierGlobal?.clear();
-    recaptchaVerifierGlobal = null;
-    confirmationResultGlobal = null;
     console.warn('Phone Sign-In notice:', error);
-    return {
-      success: false,
-      error: error.message || "Erreur lors de l'envoi du code SMS."
-    };
+    const code = error?.code;
+    let message = error?.message || 'Impossible d’envoyer le code SMS.';
+    if (code === 'auth/operation-not-allowed') {
+      message = 'La connexion par téléphone n’est pas activée dans Firebase Authentication. Activez le fournisseur Téléphone puis réessayez.';
+    } else if (code === 'auth/too-many-requests') {
+      message = 'Trop de tentatives. Attendez avant de demander un nouveau SMS.';
+    } else if (code === 'auth/invalid-phone-number') {
+      message = 'Firebase considère ce numéro comme invalide. Vérifiez le numéro et son indicatif +237.';
+    } else if (String(message).toLowerCase().includes('recaptcha')) {
+      message = 'La vérification reCAPTCHA a échoué. Fermez puis rouvrez le formulaire de connexion et réessayez.';
+    }
+    // A failed attempt must not leave a stale verifier or confirmation behind.
+    clearPhoneRecaptcha();
+    return { success: false, error: message };
   }
 }
 
 export async function confirmPhoneCode(code: string) {
   try {
     if (!confirmationResultGlobal) {
-      throw new Error('Aucune demande de vérification par téléphone en cours.');
+      throw new Error('Aucun SMS Firebase n’a été envoyé. Demandez d’abord un nouveau code.');
     }
-    const result = await confirmationResultGlobal.confirm(code);
+    if (!/^\d{6}$/.test(code.trim())) {
+      throw new Error('Le code SMS doit contenir 6 chiffres.');
+    }
+    const result = await confirmationResultGlobal.confirm(code.trim());
     confirmationResultGlobal = null;
-    recaptchaVerifierGlobal?.clear();
-    recaptchaVerifierGlobal = null;
     const synced = await syncUserWithFirestore(result.user, 'phone');
     return { success: true, user: result.user, profile: synced };
   } catch (error: any) {

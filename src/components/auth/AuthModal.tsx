@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
 import { 
@@ -12,9 +12,9 @@ import {
   signInWithEmail,
   registerWithEmail,
   initiatePhoneVerification, 
-  confirmPhoneCode 
+  confirmPhoneCode,
+  clearPhoneRecaptcha
 } from '../../config/firebase';
-import { verifyCameroonPhoneWithPython } from '../../services/pythonApi';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -46,6 +46,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [consoleGuide, setConsoleGuide] = useState(false);
+
+  // The modal's reCAPTCHA DOM node is removed when the modal closes.
+  // Clear Firebase's verifier at that point so reopening creates a fresh one.
+  useEffect(() => {
+    if (!isOpen) {
+      clearPhoneRecaptcha();
+      return;
+    }
+    return () => clearPhoneRecaptcha();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -108,64 +118,77 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   };
 
   // 3. PHONE NUMBER (+237) AUTH
-  const handlePhoneBlur = async () => {
-    if (phoneNumber.length >= 8) {
-      const res = await verifyCameroonPhoneWithPython(phoneNumber);
-      setPhoneInfo(res);
-      if (!res.valid) {
-        setErrorMsg(res.error || 'Numéro camerounais incomplet');
-      } else {
-        setErrorMsg('');
-      }
+  const normalizeCameroonPhone = (value: string) => {
+    let digits = value.replace(/\D/g, '');
+    if (digits.startsWith('237') && digits.length === 12) digits = digits.slice(3);
+    if (digits.length !== 9) return null;
+    return { nationalNumber: digits, formatted: `+237${digits}` };
+  };
+
+  const handlePhoneBlur = () => {
+    if (!phoneNumber.trim()) return;
+    const normalized = normalizeCameroonPhone(phoneNumber);
+    if (!normalized) {
+      setPhoneInfo(null);
+      setErrorMsg('Saisissez les 9 chiffres de votre numéro camerounais après +237.');
+      return;
     }
+    setPhoneInfo({
+      valid: true,
+      formatted_international: normalized.formatted,
+      operator: normalized.nationalNumber.startsWith('69') ? 'Orange Cameroun' : normalized.nationalNumber.startsWith('67') ? 'MTN Cameroon' : 'Réseau mobile camerounais'
+    });
+    setErrorMsg('');
   };
 
   const handleSendPhoneCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    setLoading(true);
+    setSuccessMsg('');
 
-    // Validate Cameroon phone locally (no backend route required)
-    const check = await verifyCameroonPhoneWithPython(phoneNumber);
-    if (!check.valid) {
-      setErrorMsg(check.error || 'Numéro camerounais invalide (+237)');
-      setLoading(false);
+    const normalized = normalizeCameroonPhone(phoneNumber);
+    if (!normalized) {
+      setErrorMsg('Saisissez les 9 chiffres de votre numéro camerounais après +237.');
       return;
     }
 
-    setPhoneInfo(check);
+    setLoading(true);
+    const formattedPhone = normalized.formatted;
+    setPhoneInfo({
+      valid: true,
+      formatted_international: formattedPhone,
+      operator: normalized.nationalNumber.startsWith('69') ? 'Orange Cameroun' : normalized.nationalNumber.startsWith('67') ? 'MTN Cameroon' : 'Réseau mobile camerounais'
+    });
 
-    // Send a real Firebase SMS. Never simulate a successful phone verification.
-    const res = await initiatePhoneVerification(check.formatted_international || phoneNumber);
+    // A real Firebase SMS must be sent before the user can enter the OTP.
+    const res = await initiatePhoneVerification(formattedPhone);
     setLoading(false);
 
     if (res.success) {
-      setSuccessMsg(`Code SMS de confirmation envoyé au ${res.formattedPhone || check.formatted_international} !`);
+      setSuccessMsg(`Code SMS envoyé à ${formattedPhone}.`);
       setPhoneStep('enter_code');
     } else {
-      setErrorMsg(res.error || "Impossible d'envoyer le SMS. Vérifie la configuration Téléphone et reCAPTCHA dans Firebase.");
+      setErrorMsg(res.error || 'Firebase n’a pas pu envoyer le SMS.');
     }
   };
 
   const handleConfirmCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{6}$/.test(smsCode.trim())) {
-      setErrorMsg('Saisis le code SMS de 6 chiffres reçu.');
+      setErrorMsg('Saisissez le code SMS de 6 chiffres reçu par téléphone.');
       return;
     }
-
     setLoading(true);
     setErrorMsg('');
 
-    // Only Firebase's ConfirmationResult can validate the SMS code.
+    // No demo code or client-side bypass: only Firebase can validate the SMS.
     const res = await confirmPhoneCode(smsCode.trim());
     setLoading(false);
-
     if (res.success && res.user) {
       setCurrentUser({
         id: res.user.uid,
         email: res.user.email || `${phoneNumber.replace(/\D/g, '')}@page237.cm`,
-        displayName: displayName || res.user.displayName || 'Utilisateur (+237)',
+        displayName: res.user.displayName || displayName || 'Utilisateur (+237)',
         phoneNumber: res.user.phoneNumber || phoneInfo?.formatted_international || phoneNumber,
         role: selectedRole,
         isVerified: true,
@@ -177,7 +200,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         setSuccessMsg('');
       }, 1200);
     } else {
-      setErrorMsg(res.error || 'Code de confirmation incorrect ou expiré.');
+      setErrorMsg(res.error || 'Code SMS invalide ou expiré.');
     }
   };
 
@@ -487,7 +510,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <form onSubmit={handleConfirmCode} className="space-y-4">
                 <div className="text-center p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
                   <p>Code SMS envoyé à : <strong>{phoneNumber}</strong></p>
-                  
+                  <p className="text-[11px] text-emerald-700 mt-0.5">Vérifiez vos SMS pour retrouver le code envoyé par Firebase.</p>
                 </div>
 
                 <div>
@@ -499,7 +522,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     <input
                       type="text"
                       maxLength={6}
-                      placeholder="Code reçu par SMS"
+                      placeholder="Code à 6 chiffres"
                       value={smsCode}
                       onChange={(e) => setSmsCode(e.target.value)}
                       className="text-center tracking-widest text-base font-black p-2.5 border-2 border-slate-200 focus:border-[#005C3E] rounded-xl w-44 focus:outline-none"
