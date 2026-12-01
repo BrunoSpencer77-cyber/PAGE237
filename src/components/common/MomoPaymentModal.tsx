@@ -233,7 +233,7 @@ export const MomoPaymentModal: React.FC<MomoPaymentModalProps> = ({
                 Vous recevrez une invite USSD sur votre téléphone ({operator === 'ORANGE_MONEY' ? 'Tapez #150#' : 'Tapez *126#'}) pour valider le débit avec votre code PIN personnel.
               </p>
               <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-200">
-                Email Super Admin : <strong className="text-slate-700">brunospencer77@gmail.com</strong>
+                Email Super Admin : <strong className="text-slate-700">page237cm@gmail.com</strong>
               </p>
             </div>
 

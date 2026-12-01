@@ -32,7 +32,7 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-export const SUPER_ADMIN_EMAIL = 'brunospencer77@gmail.com';
+export const SUPER_ADMIN_EMAIL = 'page237cm@gmail.com';
 
 export enum OperationType {
   CREATE = 'create',

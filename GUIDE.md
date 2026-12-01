@@ -46,9 +46,9 @@ et ajoute dans Google l'URL de rappel affichée par Supabase.
 Apple : même page, mais demande un compte Apple Developer payant.
 
 ## 7. Ton compte Super Admin
-Crée ton compte avec l'email `brunospencer77@gmail.com` (email confirmé), puis, UNE fois, dans le SQL Editor :
+Crée ton compte avec l'email `page237cm@gmail.com` (email confirmé), puis, UNE fois, dans le SQL Editor :
 ```sql
-update public.profiles set role = 'SUPER_ADMIN' where email = 'brunospencer77@gmail.com';
+update public.profiles set role = 'SUPER_ADMIN' where email = 'page237cm@gmail.com';
 ```
 
 ## 8. Limites de migration

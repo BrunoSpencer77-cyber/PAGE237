@@ -72,7 +72,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
   const [proNeighborhood, setProNeighborhood] = useState(effectivePro.neighborhood || '');
   const [profileSaved, setProfileSaved] = useState(false);
 
-  // Assistance Super Admin (Bruno Spencer - brunospencer77@gmail.com)
+  // Assistance Super Admin (Bruno Spencer - page237cm@gmail.com)
   const [showAssistanceModal, setShowAssistanceModal] = useState(false);
   const [assistanceSubject, setAssistanceSubject] = useState('');
   const [assistanceCategory, setAssistanceCategory] = useState<'VERIFICATION_CNI' | 'ABONNEMENT' | 'MULTIENTREPRISE' | 'TECHNIQUE' | 'AUTRE'>('VERIFICATION_CNI');
@@ -106,7 +106,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
   const [cniVerso, setCniVerso] = useState(effectivePro.cniVersoUrl || 'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?w=600&fit=crop&q=80');
   const [cniSelfie, setCniSelfie] = useState(effectivePro.cniHoldingSelfieUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&fit=crop&q=80');
   const [cniPaymentOp, setCniPaymentOp] = useState<'ORANGE_MONEY' | 'MTN_MOMO'>('ORANGE_MONEY');
-  const [cniPaymentPhone, setCniPaymentPhone] = useState(effectivePro.phone || '+237 6 98 39 35 07');
+  const [cniPaymentPhone, setCniPaymentPhone] = useState(effectivePro.phone || '+237 698393507');
   const [isSubmittingCni, setIsSubmittingCni] = useState(false);
   const [cniSuccessMsg, setCniSuccessMsg] = useState<string | null>(null);
   const [cniErrorMsg, setCniErrorMsg] = useState<string | null>(null);
@@ -2022,7 +2022,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     <div className="space-y-1">
                       <p className="font-extrabold">{cniSuccessMsg}</p>
                       <p className="text-[11px] text-emerald-800">
-                        Votre dossier a été transmis à l'administrateur <strong>brunospencer77@gmail.com</strong> pour vérification d'authenticité.
+                        Votre dossier a été transmis à l'administrateur <strong>page237cm@gmail.com</strong> pour vérification d'authenticité.
                       </p>
                     </div>
                   </div>

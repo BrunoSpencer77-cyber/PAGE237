@@ -79,7 +79,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [pricingSaved, setPricingSaved] = useState(false);
 
   // Super Admin Official Identity & Payment Beneficiaries (Both Orange Money)
-  const [superAdminEmail, setSuperAdminEmail] = useState('brunospencer77@gmail.com');
+  const [superAdminEmail, setSuperAdminEmail] = useState('page237cm@gmail.com');
   const [superAdminLocation, setSuperAdminLocation] = useState('Camp Sonel Essos, Yaoundé');
   const [orangePhone1, setOrangePhone1] = useState('+237 698393507');
   const [orangeBeneficiary1, setOrangeBeneficiary1] = useState('ABDOULAYE SAMBO BESBO');

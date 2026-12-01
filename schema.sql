@@ -1,7 +1,7 @@
 -- =====================================================================
 -- PAGE_237 : schéma Supabase (remplace Firebase Auth + Firestore)
 -- À exécuter UNE fois : Supabase > SQL Editor > New query > coller > Run.
--- Remplace 'brunospencer77@gmail.com' plus bas si ton email Super Admin change.
+-- Remplace 'page237cm@gmail.com' plus bas si ton email Super Admin change.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -51,7 +51,7 @@ as $$
 declare
   assigned_role text := 'CLIENT';
 begin
-  if lower(coalesce(new.email, '')) = 'brunospencer77@gmail.com'
+  if lower(coalesce(new.email, '')) = 'page237cm@gmail.com'
      and new.email_confirmed_at is not null then
     assigned_role := 'SUPER_ADMIN';
   end if;
@@ -93,7 +93,7 @@ as $$
 begin
   if new.email_confirmed_at is not null
      and old.email_confirmed_at is null
-     and lower(coalesce(new.email, '')) = 'brunospencer77@gmail.com' then
+     and lower(coalesce(new.email, '')) = 'page237cm@gmail.com' then
     perform set_config('app.allow_role_change', 'on', true);
     update public.profiles set role = 'SUPER_ADMIN' where id = new.id;
   end if;
@@ -357,7 +357,7 @@ create policy "assistances_delete" on public.assistances
 -- =====================================================================
 -- FIN. Étape manuelle conseillée si ton compte existe déjà (déjà confirmé) :
 --   update public.profiles set role = 'SUPER_ADMIN'
---   where email = 'brunospencer77@gmail.com';
+--   where email = 'page237cm@gmail.com';
 -- (à lancer UNE fois, depuis l'éditeur SQL, après ta première connexion)
 -- =====================================================================
 

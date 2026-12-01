@@ -226,7 +226,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 // Super Administrator Contact & Mobile Money Beneficiary Details (+237)
 export const SUPER_ADMIN_PAYMENT_ACCOUNTS = {
-  superAdminEmail: 'brunospencer77@gmail.com',
+  superAdminEmail: 'page237cm@gmail.com',
   superAdminLocation: 'Camp Sonel Essos, Yaoundé',
   orange: {
     phoneNumber: '+237 698393507',
@@ -252,7 +252,7 @@ export const DEMO_USERS: Record<UserRole, User> = {
   PROFESSIONAL: { id: 'user-pro-1', email: 'samuel.eto@medix-akwa.cm', displayName: 'Dr. Samuel Eto (Clinique Medix)', role: 'PROFESSIONAL', phoneNumber: '+237 6 77 12 34 56', photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&q=80', isVerified: true, createdAt: '2025-01-15T08:00:00Z' },
   MODERATOR: { id: 'usr-mod-1', email: 'carine.mod@page237.cm', displayName: 'Carine Nguemo (Modératrice)', role: 'MODERATOR', phoneNumber: '+237 6 90 22 33 44', isVerified: true, createdAt: '2025-01-05T09:00:00Z' },
   ADMIN: { id: 'usr-admin-1', email: 'admin.douala@page237.cm', displayName: 'Alain Fotso (Admin Régional)', role: 'ADMIN', phoneNumber: '+237 6 99 88 77 00', isVerified: true, createdAt: '2025-01-02T08:00:00Z' },
-  SUPER_ADMIN: { id: 'usr-super-1', email: 'brunospencer77@gmail.com', displayName: 'Bruno Spencer (Super Admin)', role: 'SUPER_ADMIN', phoneNumber: '+237 6 98 39 35 07', photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&q=80', isVerified: true, createdAt: '2025-01-01T00:00:00Z' }
+  SUPER_ADMIN: { id: 'usr-super-1', email: 'page237cm@gmail.com', displayName: 'Bruno Spencer (Super Admin)', role: 'SUPER_ADMIN', phoneNumber: '+237 698393507', photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&q=80', isVerified: true, createdAt: '2025-01-01T00:00:00Z' }
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -550,7 +550,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     {
       id: 'log-1',
       adminId: 'usr-super-1',
-      adminEmail: 'brunospencer77@gmail.com',
+      adminEmail: 'page237cm@gmail.com',
       action: 'APPROVE_VERIFICATION',
       resourceType: 'PROFESSIONAL',
       resourceId: 'pro-1',
@@ -560,7 +560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     {
       id: 'log-2',
       adminId: 'usr-super-1',
-      adminEmail: 'brunospencer77@gmail.com',
+      adminEmail: 'page237cm@gmail.com',
       action: 'APPROVE_CAMPAIGN',
       resourceType: 'CAMPAIGN',
       resourceId: 'camp-1',

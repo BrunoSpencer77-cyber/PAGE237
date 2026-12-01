@@ -54,7 +54,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
 
   // Payment states (Step 5)
   const [paymentMethod, setPaymentMethod] = useState<'ORANGE_MONEY' | 'MTN_MOMO'>('ORANGE_MONEY');
-  const [paymentPhone, setPaymentPhone] = useState(pro.phone || '+237 6 98 39 35 07');
+  const [paymentPhone, setPaymentPhone] = useState(pro.phone || '+237 698393507');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [activationSuccess, setActivationSuccess] = useState(false);
 

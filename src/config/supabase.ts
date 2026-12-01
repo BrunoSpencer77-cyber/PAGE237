@@ -56,7 +56,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   : null;
 
 /** Indicatif : le rôle Super Admin est conservé en base (voir schema.sql). */
-export const SUPER_ADMIN_EMAIL = 'brunospencer77@gmail.com';
+export const SUPER_ADMIN_EMAIL = 'page237cm@gmail.com';
 
 const NOT_CONFIGURED_MESSAGE = 'Le service de connexion est temporairement indisponible. Réessayez plus tard.';
 
