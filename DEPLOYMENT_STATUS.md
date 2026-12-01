@@ -5,8 +5,9 @@
 - [x] Refuser l'activation payante d'un badge sans réponse de paiement confirmée.
 - [x] Retirer l'archive ZIP imbriquée du dossier public.
 - [x] Tests métier existants : 4/4 réussis avec Node.js.
-- [ ] Installer toutes les dépendances et exécuter `npm run build` (installation non terminée dans l'environnement de préparation).
-- [ ] Adapter les routes Express/Python à l'environnement Vercel ou choisir un hébergement backend compatible.
+- [x] Exécuter `npm run build` : le build Vite réussit localement (avertissement non bloquant sur la taille des bundles de carte).
+- [x] Ajouter le build Vite et le point d'entrée Django à la configuration Vercel ; garder les clés de production dans les variables d'environnement.
+- [ ] Connecter le dépôt à Vercel, renseigner les variables d'environnement et vérifier le frontend ainsi que les routes API après déploiement.
 - [ ] Auditer et tester toutes les règles Firestore avec Firebase Emulator et les parcours réels.
 - [ ] Auditer Firebase Storage, authentification, autorisations et protection anti-abus.
 - [ ] Configurer un prestataire Mobile Money marchand et vérifier les callbacks/webhooks côté serveur.
