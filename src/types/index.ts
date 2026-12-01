@@ -38,6 +38,7 @@ export interface User {
   role: UserRole;
   phoneNumber?: string;
   photoURL?: string;
+  coverURL?: string;
   isVerified?: boolean;
   isBlocked?: boolean;
   blockedReason?: string;
@@ -122,7 +123,7 @@ export interface Professional {
   videoDurationSeconds?: number;
   videoTitle?: string;
   videoVerified?: boolean;
-  // Anti-fraud CNI identity verification
+  // Anti-fraud document d'identité identity verification
   cniFullName?: string;
   cniBirthDate?: string;
   cniNumber?: string;

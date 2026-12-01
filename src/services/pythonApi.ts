@@ -124,44 +124,72 @@ export async function rankProfessionalsWithPython(payload: {
   sortBy?: 'relevance' | 'rating' | 'alphabetical';
 }): Promise<any[]> {
   const runFallback = () => {
-    let list = [...payload.professionals];
-    const q = (payload.query || '').toLowerCase().trim();
-    const city = (payload.city || '').toLowerCase().trim();
-    const cat = (payload.category || '').toLowerCase().trim();
+    const normalize = (value: unknown) => String(value || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    const stopWords = new Set(['a', 'au', 'aux', 'avec', 'chez', 'de', 'des', 'du', 'en', 'et', 'la', 'le', 'les', 'ma', 'mon', 'pour', 'un', 'une', 'dans', 'sur']);
+    const queryTerms = normalize(payload.query).split(' ').filter(term => term.length > 1 && !stopWords.has(term));
+    const city = normalize(payload.city);
+    const category = normalize(payload.category);
 
-    if (city && city !== 'all') {
-      list = list.filter(p => (p.city || '').toLowerCase().includes(city));
-    }
-    if (cat) {
-      list = list.filter(p => (p.category || '').toLowerCase().includes(cat));
-    }
+    return payload.professionals
+      .map((professional: any) => {
+        const name = normalize(professional.name);
+        const proCategory = normalize(professional.category);
+        const subcategory = normalize(professional.subcategory);
+        const proCity = normalize(professional.city);
+        const neighborhood = normalize(professional.neighborhood);
+        const address = normalize(professional.address);
+        const description = normalize(professional.description);
+        const services = (professional.services || []).map((service: any) => ({
+          title: normalize(service.title),
+          text: normalize(`${service.title || ''} ${service.description || ''} ${service.category || ''}`),
+        }));
 
-    if (q) {
-      list = list.filter(p => {
-        const name = (p.name || '').toLowerCase();
-        const category = (p.category || '').toLowerCase();
-        const neighborhood = (p.neighborhood || '').toLowerCase();
-        const desc = (p.description || '').toLowerCase();
-        const services = (p.services || []).map((s: any) => `${s.title} ${s.description || ''}`).join(' ').toLowerCase();
+        if (city && !['all', 'toutes', 'toutes les villes'].includes(city) && !proCity.includes(city)) return null;
+        if (category && !proCategory.includes(category)) return null;
 
-        return name.includes(q) || category.includes(q) || neighborhood.includes(q) || desc.includes(q) || services.includes(q);
-      });
-    }
+        let score = 0;
+        if (queryTerms.length) {
+          const phrase = queryTerms.join(' ');
+          const fields = [name, proCategory, subcategory, proCity, neighborhood, address, description, ...services.flatMap(service => [service.title, service.text])];
+          const matchedTerms = queryTerms.filter(term => fields.some(field => field.includes(term)));
+          const coverage = matchedTerms.length / queryTerms.length;
+          if (!matchedTerms.length || (queryTerms.length > 1 && coverage < 0.5)) return null;
 
-    // Sort by subscription plan (Élite > Pro > Standard) + verified boost
-    list.sort((a, b) => {
-      const getPriority = (tier?: string) => {
-        if (tier === 'plan_10000' || tier === 'pro_annual') return 3;
-        if (tier === 'plan_5000' || tier === 'pro_quarterly') return 2;
-        if (tier === 'plan_3000' || tier === 'pro_monthly') return 1;
-        return 0;
-      };
-      const scoreB = (getPriority(b.planTier) * 100) + (b.isVerified ? 50 : 0) + (b.rating || 0);
-      const scoreA = (getPriority(a.planTier) * 100) + (a.isVerified ? 50 : 0) + (a.rating || 0);
-      return scoreB - scoreA;
-    });
+          if (name.includes(phrase)) score += 150;
+          if (services.some(service => service.title.includes(phrase))) score += 130;
+          if (services.some(service => service.text.includes(phrase))) score += 95;
+          if (proCategory.includes(phrase)) score += 80;
+          for (const term of matchedTerms) {
+            if (name.includes(term)) score += 36;
+            if (services.some(service => service.title.includes(term))) score += 32;
+            else if (services.some(service => service.text.includes(term))) score += 25;
+            if (proCategory.includes(term) || subcategory.includes(term)) score += 24;
+            if (proCity.includes(term)) score += 18;
+            if (neighborhood.includes(term) || address.includes(term)) score += 15;
+            if (description.includes(term)) score += 10;
+          }
+          score += coverage * 30;
+        }
 
-    return list;
+        if (professional.verificationStatus === 'APPROVED' || professional.isVerified) score += 2;
+        if (professional.videoUrl) score += 1;
+        score += Math.min(Number(professional.rating) || 0, 5) * 0.4;
+        score += Math.min(Number(professional.reviewCount) || 0, 100) * 0.01;
+        if (professional.isSponsored) score += 0.5;
+        return { professional, score };
+      })
+      .filter((entry: { professional: any; score: number } | null): entry is { professional: any; score: number } => entry !== null)
+      .sort((a: { professional: any; score: number }, b: { professional: any; score: number }) => {
+        if (payload.sortBy === 'alphabetical') return normalize(a.professional.name).localeCompare(normalize(b.professional.name));
+        if (payload.sortBy === 'rating') return (Number(b.professional.rating) || 0) - (Number(a.professional.rating) || 0);
+        return b.score - a.score;
+      })
+      .map(entry => entry.professional);
   };
 
   try {

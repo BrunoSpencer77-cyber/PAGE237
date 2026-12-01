@@ -52,7 +52,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [broadcastType, setBroadcastType] = useState<BroadcastMessage['type']>('IMPORTANT');
   const [broadcastNotice, setBroadcastNotice] = useState<string | null>(null);
 
-  // CNI Image Lightbox Modal State
+  // pièce d’identité en plein écran State
   const [cniModalImage, setCniModalImage] = useState<{ url: string; title: string; proName: string } | null>(null);
 
   // Run Python analytics computation
@@ -278,7 +278,7 @@ export const SuperAdminDashboard: React.FC = () => {
         {/* Admin footer badge */}
         <div className="p-3 bg-black/40 border-t border-emerald-900/60 text-[11px] text-slate-400">
           <p className="font-semibold text-slate-200 truncate">{currentUser?.displayName}</p>
-          <p className="text-emerald-400 text-[10px]">Super Admin Autorisé (GCP/Firebase)</p>
+          <p className="text-emerald-400 text-[10px]">Super Admin autorisé</p>
         </div>
       </aside>
 
@@ -475,12 +475,12 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div>
                   <h3 className="font-extrabold text-base text-slate-900">Établissements & Prestataires ({professionals.length})</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Suivi des abonnements, clics vers les numéros de téléphone et conformité CNI
+                    Suivi des abonnements, clics vers les numéros de téléphone et vérification d’identité
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-emerald-700 font-black bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-                    {verifiedProsCount} CNI vérifiées (+237)
+                    {verifiedProsCount} identités vérifiées (+237)
                   </span>
                   <span className="text-xs text-blue-700 font-black bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
                     {professionals.reduce((acc, p) => acc + (p.phoneClicksCount || 0), 0)} Appels reçus
@@ -497,7 +497,7 @@ export const SuperAdminDashboard: React.FC = () => {
                       <th className="p-3 text-center">Appels (Clics)</th>
                       <th className="p-3">Visibilité Site & Essai</th>
                       <th className="p-3">Formule ou Partenariat 5%</th>
-                      <th className="p-3">Statut CNI</th>
+                      <th className="p-3">Statut d’identité</th>
                       <th className="p-3 text-right">Actions Super Admin</th>
                     </tr>
                   </thead>
@@ -713,17 +713,17 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* SECTION 8: VÉRIFICATIONS CNI ANTI-FRAUDE & BADGE OFFICIEL */}
+          {/* SECTION 8: VÉRIFICATIONS vérification d’identité anti-fraude & BADGE OFFICIEL */}
           {activeSection === 8 && (
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 text-[#005C3E]" />
-                    Centre de Vérification Anti-Fraude CNI & Agrégateur (+237)
+                    Centre de vérification d’identité et de prévention des fraudes
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Contrôlez l'authenticité des pièces : Nom, Date de naissance, CNI Recto/Verso, Photo de la personne tenant sa CNI et règlement des frais de 2 500 FCFA.
+                    Vérifiez les pièces fournies : identité, date de naissance, recto-verso et photo de vérification. Les frais sont de 2 500 FCFA.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -736,7 +736,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Rule 5: PIN 0606 CNI Encryption Vault Header & Legal Notice */}
+              {/* Rule 5: PIN 0606 document d'identité Encryption Vault Header & Legal Notice */}
               <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white shadow-md border border-slate-700 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -747,7 +747,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     </div>
                     <div>
                       <h4 className="font-black text-sm text-white flex items-center gap-2">
-                        <span>Coffre-Fort Sécurisé des CNI</span>
+                        <span>Coffre-fort des pièces d’identité</span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                           isCniUnlocked ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
                         }`}>
@@ -755,7 +755,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         </span>
                       </h4>
                       <p className="text-[11px] text-slate-300 mt-0.5">
-                        Conformément au RGPD et à la loi camerounaise sur la cybersécurité, les pièces CNI sont stockées cryptées.
+                        Conformément au RGPD et à la loi camerounaise sur la cybersécurité, les pièces d’identité sont stockées cryptées.
                       </p>
                     </div>
                   </div>
@@ -821,7 +821,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div className="pt-2 border-t border-slate-700/60 text-[11px] text-amber-300 flex items-start gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    <strong>MENTION LÉGALE STRICTE (CGU) :</strong> « Les CNI sont cryptées et ne seront fournies qu'aux autorités judiciaires sur Réquisition. » (Article 14 alinéa 2 du Code de Procédure Pénale de la République du Cameroun).
+                    <strong>MENTION LÉGALE STRICTE (CGU) :</strong> « Les pièces d’identité sont chiffrées et ne seront fournies qu'aux autorités judiciaires sur Réquisition. » (Article 14 alinéa 2 du Code de Procédure Pénale de la République du Cameroun).
                   </p>
                 </div>
               </div>
@@ -881,11 +881,11 @@ export const SuperAdminDashboard: React.FC = () => {
                         {/* Approval actions */}
                         <div className="flex items-center gap-2 self-start">
                           <button
-                            onClick={() => adminReviewVerification(pro.id, 'APPROVED', 'CNI camerounaise et photo tenant la pièce validées par Super Admin')}
+                            onClick={() => adminReviewVerification(pro.id, 'APPROVED', "Pièce d’identité camerounaise et photo avec la pièce validées par l’administration")}
                             className="px-4 py-2 bg-[#005C3E] hover:bg-[#086F4B] text-white text-xs font-black rounded-xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 text-[#E5A910]" />
-                            Valider CNI & Activer Badge
+                            Valider l’identité & Activer le badge
                           </button>
                           <button
                             onClick={() => adminReviewVerification(pro.id, 'REJECTED', 'Photos illisibles ou discordance de la pièce d\'identité')}
@@ -896,10 +896,10 @@ export const SuperAdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* CNI Personal Information */}
+                      {/* document d'identité Personal Information */}
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block">Nom & Prénom CNI :</span>
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block">Nom et prénom figurant sur le document :</span>
                           <span className="font-black text-slate-900 text-xs">
                             {pro.cniFullName || pro.name}
                           </span>
@@ -911,7 +911,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block">Numéro de CNI (+237) :</span>
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block">Numéro de la pièce d’identité (+237) :</span>
                           <span className="font-mono font-black text-slate-900 text-xs">
                             {pro.cniNumber || 'Non renseigné'}
                           </span>
@@ -919,7 +919,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400 block">Frais 2 500 FCFA :</span>
                           <span className={`font-black text-xs ${pro.verificationFeePaid ? 'text-emerald-700' : 'text-amber-700'}`}>
-                            {pro.verificationFeePaid ? '✓ 2 500 FCFA Payés' : '⚠️ Non réglé'}
+                            {pro.verificationFeePaid ? '2 500 FCFA réglés' : 'Non réglé'}
                             {pro.verificationPaymentRef && (
                               <span className="block text-[10px] font-mono text-slate-500 font-normal">
                                 Réf: {pro.verificationPaymentRef}
@@ -937,7 +937,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           </div>
                           <div>
                             <span className="font-black text-blue-950 block">Score Biométrique Smile Identity / Didit : 97.4%</span>
-                            <span className="text-[11px] text-blue-800 font-medium">Correspondance visage CNI + Selfie validée (&gt; 90%) • Test de vivacité (Liveness) réussi</span>
+                            <span className="text-[11px] text-blue-800 font-medium">Correspondance entre le document et le selfie validée (&gt; 90%) • Test de vivacité (Liveness) réussi</span>
                           </div>
                         </div>
                         <span className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider self-start sm:self-auto shadow-2xs">
@@ -945,16 +945,16 @@ export const SuperAdminDashboard: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* 3 Verification Documents: Recto, Verso, and Selfie holding CNI with PIN Encryption Blur */}
+                      {/* 3 Verification Documents: Recto, Verso, and Selfie holding document d'identité with PIN Encryption Blur */}
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {/* 1. CNI Recto */}
+                        {/* 1. Document recto */}
                         <div className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1.5">
                           <div className="flex items-center justify-between text-[10px] font-black text-slate-600 uppercase">
-                            <span>1. CNI Recto</span>
+                            <span>1. Document recto</span>
                             {isCniUnlocked && pro.cniRectoUrl && (
                               <button
                                 type="button"
-                                onClick={() => setCniDownloadNotice(`Téléchargement officiel de la CNI Recto de ${pro.name} préparé.`)}
+                                onClick={() => setCniDownloadNotice(`Téléchargement officiel de la Document recto de ${pro.name} préparé.`)}
                                 className="inline-flex items-center gap-1 text-[10px] text-[#005C3E] hover:underline"
                                 title="Télécharger"
                               >
@@ -967,7 +967,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <div 
                               onClick={() => {
                                 if (isCniUnlocked) {
-                                  setCniModalImage({ url: pro.cniRectoUrl!, title: 'CNI Recto', proName: pro.name });
+                                  setCniModalImage({ url: pro.cniRectoUrl!, title: 'Document recto', proName: pro.name });
                                 }
                               }}
                               className={`h-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group relative ${
@@ -976,7 +976,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             >
                               <img 
                                 src={pro.cniRectoUrl} 
-                                alt="CNI Recto" 
+                                alt="Document recto"
                                 className={`w-full h-full object-cover transition-all duration-300 ${
                                   isCniUnlocked ? 'filter-none group-hover:scale-105' : 'filter blur-md select-none'
                                 }`} 
@@ -999,14 +999,14 @@ export const SuperAdminDashboard: React.FC = () => {
                           )}
                         </div>
 
-                        {/* 2. CNI Verso */}
+                        {/* 2. Document verso */}
                         <div className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1.5">
                           <div className="flex items-center justify-between text-[10px] font-black text-slate-600 uppercase">
-                            <span>2. CNI Verso</span>
+                            <span>2. Document verso</span>
                             {isCniUnlocked && pro.cniVersoUrl && (
                               <button
                                 type="button"
-                                onClick={() => setCniDownloadNotice(`Téléchargement officiel de la CNI Verso de ${pro.name} préparé.`)}
+                                onClick={() => setCniDownloadNotice(`Téléchargement officiel de la Document verso de ${pro.name} préparé.`)}
                                 className="inline-flex items-center gap-1 text-[10px] text-[#005C3E] hover:underline"
                                 title="Télécharger"
                               >
@@ -1019,7 +1019,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <div 
                               onClick={() => {
                                 if (isCniUnlocked) {
-                                  setCniModalImage({ url: pro.cniVersoUrl!, title: 'CNI Verso', proName: pro.name });
+                                  setCniModalImage({ url: pro.cniVersoUrl!, title: 'Document verso', proName: pro.name });
                                 }
                               }}
                               className={`h-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group relative ${
@@ -1028,7 +1028,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             >
                               <img 
                                 src={pro.cniVersoUrl} 
-                                alt="CNI Verso" 
+                                alt="Document verso"
                                 className={`w-full h-full object-cover transition-all duration-300 ${
                                   isCniUnlocked ? 'filter-none group-hover:scale-105' : 'filter blur-md select-none'
                                 }`} 
@@ -1051,10 +1051,10 @@ export const SuperAdminDashboard: React.FC = () => {
                           )}
                         </div>
 
-                        {/* 3. Selfie holding CNI */}
+                        {/* 3. Selfie holding document d'identité */}
                         <div className="bg-emerald-50/40 rounded-xl border border-emerald-200 p-2.5 space-y-1.5">
                           <div className="flex items-center justify-between text-[10px] font-black text-emerald-950 uppercase">
-                            <span>3. Photo avec CNI (Anti-Fraude)</span>
+                            <span>3. Photo de vérification (Anti-Fraude)</span>
                             {isCniUnlocked && pro.cniHoldingSelfieUrl && (
                               <button
                                 type="button"
@@ -1071,7 +1071,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <div 
                               onClick={() => {
                                 if (isCniUnlocked) {
-                                  setCniModalImage({ url: pro.cniHoldingSelfieUrl!, title: 'Photo de la personne tenant sa CNI', proName: pro.name });
+                                  setCniModalImage({ url: pro.cniHoldingSelfieUrl!, title: 'Photo de la personne tenant le document d’identité', proName: pro.name });
                                 }
                               }}
                               className={`h-28 rounded-lg overflow-hidden border border-emerald-300 bg-slate-100 group relative ${
@@ -1080,7 +1080,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             >
                               <img 
                                 src={pro.cniHoldingSelfieUrl} 
-                                alt="Photo tenant la CNI" 
+                                alt="Photo tenant la pièce d’identité"
                                 className={`w-full h-full object-cover transition-all duration-300 ${
                                   isCniUnlocked ? 'filter-none group-hover:scale-105' : 'filter blur-md select-none'
                                 }`} 
@@ -1549,7 +1549,7 @@ export const SuperAdminDashboard: React.FC = () => {
                         <th className="p-3 text-center">Clics Numéro (Appels)</th>
                         <th className="p-3 text-center">Contacts WhatsApp</th>
                         <th className="p-3">Formule & Priorité</th>
-                        <th className="p-3 text-right">Statut CNI</th>
+                        <th className="p-3 text-right">Statut d’identité</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1586,7 +1586,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <td className="p-3 text-right">
                               {p.isVerified ? (
                                 <span className="text-emerald-700 font-bold text-[10px] flex items-center justify-end gap-1">
-                                  <ShieldCheck className="w-3.5 h-3.5" /> CNI Validée
+                                  <ShieldCheck className="w-3.5 h-3.5" /> Identité validée
                                 </span>
                               ) : (
                                 <span className="text-slate-400 text-[10px]">Non vérifié</span>
@@ -1603,7 +1603,7 @@ export const SuperAdminDashboard: React.FC = () => {
               <div className="pt-4 border-t border-slate-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black uppercase text-slate-400">
-                    Journal d'Audit des Interactions en Direct (Moteur Python Anti-Fraude)
+                    Journal d’audit des interactions en direct
                   </h4>
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                     Filtrage anti-bots actif
@@ -1730,7 +1730,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="Ex: Nouveautés PAGE_237 : Vidéos vendeurs et vérifications CNI renforcées au Cameroun"
+                    placeholder="Ex: Nouveautés PAGE_237 : Vidéos vendeurs et vérifications des vendeurs renforcées au Cameroun"
                     value={broadcastTitle}
                     onChange={(e) => setBroadcastTitle(e.target.value)}
                     className="w-full mt-1.5 p-3 bg-white rounded-xl border border-slate-200 font-extrabold text-slate-900"
@@ -1974,7 +1974,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 {sections.find(s => s.id === activeSection)?.name}
               </h3>
               <p className="text-xs text-slate-500">
-                Gestion opérationnelle en direct. Toutes les données sont synchronisées avec Cloud Firestore et les journaux de conformité.
+                Gestion opérationnelle en direct. Les données et les journaux de conformité sont synchronisés.
               </p>
 
               {activeSection === 5 && (
@@ -2283,7 +2283,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   {/* CAMEROON PRESET SUGGESTIONS */}
                   <div className="space-y-2">
                     <label className="block text-xs font-black text-slate-800">
-                      💡 Lieux emblématiques du Cameroun (Sélection rapide en 1 clic) :
+                      Lieux emblématiques du Cameroun (sélection rapide en un clic) :
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {CAMEROON_PRESET_LOCATIONS.map((preset, idx) => (
@@ -2650,7 +2650,7 @@ export const SuperAdminDashboard: React.FC = () => {
                                   <span className="font-extrabold text-[11px] text-slate-900 truncate">{pro.name}</span>
                                   <ShieldCheck className="w-3 h-3 text-blue-600 shrink-0" />
                                 </div>
-                                <span className="text-[9px] text-slate-400 block">Sponsorisé • 🌍</span>
+                                <span className="text-[9px] text-slate-400 block">Sponsorisé • Cameroun</span>
                               </div>
                             </div>
                             <span className="text-[9px] font-black uppercase text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">Ad #{idx + 1}</span>
@@ -2707,7 +2707,7 @@ export const SuperAdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* CNI Document Zoom Lightbox Modal */}
+      {/* pièce d’identité en plein écran Modal */}
       {cniModalImage && (
         <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200">
@@ -2715,7 +2715,7 @@ export const SuperAdminDashboard: React.FC = () => {
               <div>
                 <h4 className="font-extrabold text-sm flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#E5A910]" />
-                  Inspection CNI : {cniModalImage.title}
+                  Inspection de la pièce : {cniModalImage.title}
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Établissement : {cniModalImage.proName}

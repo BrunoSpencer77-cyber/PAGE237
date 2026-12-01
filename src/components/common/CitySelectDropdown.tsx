@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CAMEROON_CITIES } from '../../data/initialData';
 import { useApp } from '../../context/AppContext';
 import { MapPin, ChevronDown, Check, Building2, Sparkles, X, Search, Globe, Compass } from 'lucide-react';
@@ -35,16 +36,52 @@ export const CitySelectDropdown: React.FC<CitySelectDropdownProps> = ({
   const [searchFilter, setSearchFilter] = useState('');
   const [activeRegionTab, setActiveRegionTab] = useState<string>('TOUS');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const updatePosition = () => {
+      const trigger = dropdownRef.current?.querySelector('button');
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const width = Math.min(384, viewportWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12));
+      const availableBelow = viewportHeight - rect.bottom - 12;
+      const availableAbove = rect.top - 12;
+      const openAbove = availableBelow < 360 && availableAbove > availableBelow;
+      const maxHeight = Math.max(220, Math.min(640, (openAbove ? availableAbove : availableBelow) - 8));
+      const top = openAbove ? Math.max(12, rect.top - maxHeight - 8) : Math.min(rect.bottom + 8, viewportHeight - maxHeight - 12);
+      setPopoverPosition({ top, left, width, maxHeight });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen]);
 
   // Close on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!dropdownRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
         setIsOpen(false);
       }
     }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setIsOpen(false);
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const getProCountForCity = (cityName: string) => {
@@ -124,8 +161,14 @@ export const CitySelectDropdown: React.FC<CitySelectDropdownProps> = ({
       </button>
 
       {/* Custom Designed Dropdown Popover / Modal */}
-      {isOpen && (
-        <div className="absolute left-0 mt-2 w-84 sm:w-96 max-w-[95vw] bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden text-slate-800 animate-in fade-in-50 zoom-in-95 duration-150">
+      {isOpen && popoverPosition && createPortal(
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label="Choisir une ville"
+          style={{ position: 'fixed', top: popoverPosition.top, left: popoverPosition.left, width: popoverPosition.width, maxHeight: popoverPosition.maxHeight }}
+          className="bg-white rounded-2xl shadow-2xl border border-slate-200 z-[1000] overflow-hidden text-slate-800 flex flex-col animate-in fade-in-50 zoom-in-95 duration-150"
+        >
           {/* Header with Cameroon branding */}
           <div className="bg-gradient-to-r from-[#023523] via-[#005C3E] to-[#01412B] p-3.5 text-white">
             <div className="flex items-center justify-between">
@@ -200,8 +243,8 @@ export const CitySelectDropdown: React.FC<CitySelectDropdownProps> = ({
             ))}
           </div>
 
-          <div className="max-h-80 overflow-y-auto p-2.5 space-y-1.5">
-            {/* 🌟 HERO OPTION: TOUTES LES VILLES (Tout le Cameroun) */}
+          <div className="min-h-0 flex-1 overflow-y-auto p-2.5 space-y-1.5">
+            {/* Option nationale */}
             {(!searchFilter || 'toutes les villes tout le cameroun'.includes(searchFilter.toLowerCase())) && (
               <button
                 type="button"
@@ -216,7 +259,7 @@ export const CitySelectDropdown: React.FC<CitySelectDropdownProps> = ({
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs ${
                     !value ? 'bg-[#005C3E] text-white' : 'bg-white text-emerald-800 border border-slate-200'
                   }`}>
-                    🇨🇲
+                    <Globe className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
@@ -326,7 +369,7 @@ export const CitySelectDropdown: React.FC<CitySelectDropdownProps> = ({
             <span>Plateforme nationale PAGE_237 (+237)</span>
             <span className="font-semibold text-emerald-800">100% Vérifié</span>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );

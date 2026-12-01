@@ -3,9 +3,10 @@ import { useApp } from '../../context/AppContext';
 import { CAMEROON_CITIES } from '../../data/initialData';
 import { 
   X, Building2, MapPin, Phone, ShieldCheck, 
-  AlertTriangle, CheckCircle2, Sparkles, Clock, FileText, ArrowRight
+  AlertTriangle, CheckCircle2, Sparkles, Clock, FileText, ArrowRight, Image as ImageIcon
 } from 'lucide-react';
 import { CustomSelectDropdown } from '../common/CustomSelectDropdown';
+import { deleteBusinessPhotos, uploadBusinessPhotos } from '../../services/businessPhotos';
 
 export const RegisterEnterpriseModal: React.FC = () => {
   const { 
@@ -32,6 +33,7 @@ export const RegisterEnterpriseModal: React.FC = () => {
   const [businessHours, setBusinessHours] = useState('Lun - Sam : 08h00 - 18h30');
   const [initialServiceName, setInitialServiceName] = useState('');
   const [initialServicePrice, setInitialServicePrice] = useState('15000');
+  const [initialServicePhotos, setInitialServicePhotos] = useState<Array<{ file: File; preview: string }>>([]);
 
   const [similarityWarning, setSimilarityWarning] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export const RegisterEnterpriseModal: React.FC = () => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -79,7 +81,23 @@ export const RegisterEnterpriseModal: React.FC = () => {
       return;
     }
 
+    if (initialServicePhotos.length && !initialServiceName.trim()) {
+      setErrorMsg('Ajoutez un titre à votre offre pour publier ses photos.');
+      return;
+    }
+
     setIsSubmitting(true);
+
+    let servicePhotoUrls: string[] = [];
+    try {
+      if (initialServiceName.trim()) {
+        servicePhotoUrls = await uploadBusinessPhotos(initialServicePhotos.map(photo => photo.file), `enterprise-offer-${Date.now()}`);
+      }
+    } catch (error) {
+      setIsSubmitting(false);
+      setErrorMsg(error instanceof Error ? error.message : 'Les photos n’ont pas pu être envoyées. Vérifiez le stockage Supabase.');
+      return;
+    }
 
     const result = registerNewEnterprise({
       name: name.trim(),
@@ -101,6 +119,8 @@ export const RegisterEnterpriseModal: React.FC = () => {
           priceXAF: parseInt(initialServicePrice) || 10000,
           durationMinutes: 60,
           category: category || 'Services',
+          images: servicePhotoUrls.length ? servicePhotoUrls : undefined,
+          featuredImage: servicePhotoUrls[0]
         }
       ] : undefined
     });
@@ -108,10 +128,12 @@ export const RegisterEnterpriseModal: React.FC = () => {
     setIsSubmitting(false);
 
     if (!result.success) {
+      await deleteBusinessPhotos(servicePhotoUrls);
       setErrorMsg(result.error || 'Erreur lors de l\'enregistrement.');
       return;
     }
 
+    initialServicePhotos.forEach(photo => URL.revokeObjectURL(photo.preview));
     setSuccessMsg(
       multiCheck.requiresAdminApproval
         ? `Entreprise "${name}" enregistrée avec succès ! Étant votre ${orderIndex}ème entreprise, elle a été placée dans la file d'approbation manuelle du Super Admin.`
@@ -354,6 +376,36 @@ export const RegisterEnterpriseModal: React.FC = () => {
                   XAF
                 </span>
               </div>
+            </div>
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                <ImageIcon className="h-3.5 w-3.5 text-[#155b40]" />
+                Photos de l’offre ({initialServicePhotos.length}/5)
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(event) => {
+                  const files = Array.from(event.target.files || []);
+                  event.currentTarget.value = '';
+                  const accepted = files.filter(file => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024);
+                  const remaining = Math.max(0, 5 - initialServicePhotos.length);
+                  if (accepted.length !== files.length || accepted.length > remaining) setErrorMsg('Ajoutez au maximum 5 photos JPG, PNG ou WebP (5 Mo chacune).');
+                  else setErrorMsg(null);
+                  setInitialServicePhotos(previous => [...previous, ...accepted.slice(0, remaining).map(file => ({ file, preview: URL.createObjectURL(file) }))]);
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-white p-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-[#155b40]"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">Jusqu’à 5 photos, 5 Mo chacune.</p>
+              {initialServicePhotos.length > 0 && <div className="mt-2 grid grid-cols-5 gap-2">
+                {initialServicePhotos.map((photo, index) => (
+                  <div key={`${photo.file.name}-${index}`} className="relative aspect-square overflow-hidden rounded-lg">
+                    <img src={photo.preview} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
+                    <button type="button" onClick={() => { URL.revokeObjectURL(photo.preview); setInitialServicePhotos(previous => previous.filter((_, photoIndex) => photoIndex !== index)); }} className="absolute inset-x-1 bottom-1 rounded bg-black/70 py-1 text-[9px] font-semibold text-white">Retirer</button>
+                  </div>
+                ))}
+              </div>}
             </div>
           </div>
 

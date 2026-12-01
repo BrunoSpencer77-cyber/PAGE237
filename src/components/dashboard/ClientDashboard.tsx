@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { QrCodeView } from '../common/QrCodeView';
 import { Invoice } from '../../types';
+import { ProfileMediaEditor } from '../profile/ProfileMediaEditor';
 
 interface ClientDashboardProps {
   onOpenChat: () => void;
@@ -45,8 +46,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({ onOpenChat }) 
         {/* User Greeting Header */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-[#005C3E] flex items-center justify-center font-extrabold text-2xl">
-              {currentUser?.displayName?.charAt(0) || 'C'}
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-[#005C3E] flex items-center justify-center font-extrabold text-2xl overflow-hidden">
+              {currentUser?.photoURL
+                ? <img src={currentUser.photoURL} alt={`Photo de ${currentUser.displayName}`} className="w-full h-full object-cover" />
+                : currentUser?.displayName?.charAt(0) || 'C'}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -389,9 +392,13 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({ onOpenChat }) 
 
             {/* 5. PROFILE TAB */}
             {activeTab === 'profile' && (
-              <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
-                <h3 className="font-extrabold text-base text-slate-900">Mon Profil Client</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <ProfileMediaEditor />
+                </div>
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                  <h3 className="font-extrabold text-base text-slate-900">Informations du compte</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
                     <label className="text-slate-400 font-bold">Nom complet</label>
                     <input 
@@ -424,6 +431,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({ onOpenChat }) 
                     <p className="mt-2 text-emerald-700 font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4" /> Client actif vérifié
                     </p>
+                  </div>
                   </div>
                 </div>
               </div>

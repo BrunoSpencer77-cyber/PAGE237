@@ -36,6 +36,15 @@ const CITY_COORDINATES: Record<string, [number, number]> = {
   'Buea': [4.1500, 9.2400]
 };
 
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[character] || character));
+
+const toSafeImageUrl = (value?: string) => {
+  if (!value || !/^https?:\/\//i.test(value)) return '';
+  return escapeHtml(value);
+};
+
 export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
   mode = 'explore',
   selectedProId,
@@ -59,6 +68,7 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
   const [activeCategory, setActiveCategory] = useState<string>('Toutes');
   const [mapSearch, setMapSearch] = useState<string>('');
   const [highlightedPro, setHighlightedPro] = useState<Professional | null>(null);
+  const [mapTilesBlocked, setMapTilesBlocked] = useState(false);
 
   // Picker mode state
   const [pickerLat, setPickerLat] = useState<number>(proToEdit?.latitude || initialLat);
@@ -82,9 +92,21 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
 
   // Initialize Leaflet map
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    let cancelled = false;
+    let resizeObserver: ResizeObserver | undefined;
+    let resizeAnimationFrame: number | undefined;
+    let tileFallbackTimer: number | undefined;
+    const handleWindowResize = () => mapInstanceRef.current?.invalidateSize({ pan: false });
 
-    if (!mapInstanceRef.current) {
+    const initializeMap = async () => {
+      if (!mapContainerRef.current) return;
+      const mapModule = await import('../../services/mapBaseLayer').catch(() => null);
+      if (!mapModule || cancelled || !mapContainerRef.current) {
+        if (!cancelled) setMapTilesBlocked(true);
+        return;
+      }
+
+      if (!mapInstanceRef.current) {
       const initialCenter: [number, number] = mode === 'picker' 
         ? [pickerLat, pickerLng] 
         : [4.0511, 9.7085];
@@ -97,11 +119,29 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
         zoomControl: false
       });
 
-      // Google-Maps / OSM Hybrid tiles
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap Cameroun • PAGE_237'
-      }).addTo(map);
+      // Use the documented OSM tile endpoint and keep licence attribution visible.
+      const basemap = mapModule.createPage237Basemap().addTo(map);
+      let basemapLoaded = false;
+      tileFallbackTimer = window.setTimeout(() => {
+        if (!basemapLoaded) setMapTilesBlocked(true);
+      }, 8000);
+      basemap.getMaplibreMap().once('load', () => {
+        basemapLoaded = true;
+        setMapTilesBlocked(false);
+        if (tileFallbackTimer !== undefined) {
+          window.clearTimeout(tileFallbackTimer);
+          tileFallbackTimer = undefined;
+        }
+      });
+      basemap.getMaplibreMap().on('error', event => {
+        if (!basemapLoaded && event.error && 'status' in event.error && Number(event.error.status) >= 400) {
+          setMapTilesBlocked(true);
+          if (tileFallbackTimer !== undefined) {
+            window.clearTimeout(tileFallbackTimer);
+            tileFallbackTimer = undefined;
+          }
+        }
+      });
 
       // Add zoom control top-right
       L.control.zoom({ position: 'topright' }).addTo(map);
@@ -110,13 +150,20 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
       markersLayerRef.current = markersGroup;
       mapInstanceRef.current = map;
 
+      resizeObserver = typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => map.invalidateSize({ pan: false }))
+        : undefined;
+      if (resizeObserver && mapContainerRef.current) resizeObserver.observe(mapContainerRef.current);
+      if (!resizeObserver) window.addEventListener('resize', handleWindowResize);
+      resizeAnimationFrame = requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+
       // In picker mode, allow click anywhere to place marker
       if (mode === 'picker') {
         const pickerIcon = L.divIcon({
           className: 'custom-picker-pin',
           html: `
             <div style="background-color: #005C3E; border: 3px solid #FFFFFF; border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.35); color: #FFF; font-weight: bold;">
-              📍
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
             </div>
           `,
           iconSize: [38, 38],
@@ -142,9 +189,17 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
 
         pickerMarkerRef.current = marker;
       }
-    }
+      }
+    };
+
+    void initializeMap();
 
     return () => {
+      cancelled = true;
+      resizeObserver?.disconnect();
+      if (tileFallbackTimer !== undefined) window.clearTimeout(tileFallbackTimer);
+      window.removeEventListener('resize', handleWindowResize);
+      if (resizeAnimationFrame !== undefined) cancelAnimationFrame(resizeAnimationFrame);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -182,7 +237,7 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
             white-space: nowrap;
             transform: translate(-50%, -100%);
           ">
-            <span style="font-size: 13px;">⭐</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.8 14.8 8.5l6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2-4.5-4.4 6.3-.9L12 2.8Z"/></svg>
             <span style="font-size: 11px; font-weight: 800;">${pro.name.split(' ')[0]}</span>
             <div style="
               position: absolute;
@@ -206,15 +261,15 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
       // Popup Content
       const popupHtml = `
         <div style="font-family: inherit; width: 230px; padding: 2px;">
-          <img src="${pro.coverUrl || pro.logoUrl}" style="width: 100%; height: 90px; object-fit: cover; border-radius: 10px; margin-bottom: 8px;" />
+          <img src="${toSafeImageUrl(pro.coverUrl || pro.logoUrl)}" alt="" style="width: 100%; height: 90px; object-fit: cover; border-radius: 10px; margin-bottom: 8px;" />
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <strong style="font-size: 13px; color: #0F172A;">${pro.name}</strong>
-            <span style="background: #E0F2FE; color: #0369A1; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px;">${pro.category}</span>
+            <strong style="font-size: 13px; color: #0F172A;">${escapeHtml(pro.name)}</strong>
+            <span style="background: #E0F2FE; color: #0369A1; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px;">${escapeHtml(pro.category)}</span>
           </div>
-          <p style="font-size: 11px; color: #64748B; margin: 0 0 6px 0;">📍 ${pro.address || pro.neighborhood}, ${pro.city}</p>
+          <p style="font-size: 11px; color: #64748B; margin: 0 0 6px 0;">${escapeHtml(pro.address || pro.neighborhood)}, ${escapeHtml(pro.city)}</p>
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2E8F0; padding-top: 6px;">
             <span style="color: #005C3E; font-weight: 800; font-size: 12px;">★ ${pro.rating} (${pro.reviewCount})</span>
-            <a href="tel:${pro.phone}" style="background: #005C3E; color: white; padding: 4px 8px; border-radius: 6px; text-decoration: none; font-size: 10px; font-weight: bold;">Appeler</a>
+            <a href="tel:${escapeHtml(pro.phone.replace(/[^+\d]/g, ''))}" style="background: #005C3E; color: white; padding: 4px 8px; border-radius: 6px; text-decoration: none; font-size: 10px; font-weight: bold;">Appeler</a>
           </div>
         </div>
       `;
@@ -314,8 +369,8 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
 
           {/* Results count & pros list */}
           <div className="px-3 py-1.5 bg-slate-100 text-[10px] font-bold text-slate-600 flex justify-between items-center">
-            <span>{filteredPros.length} PROFESSIONNEL(S) GÉOLOCALISÉ(S)</span>
-            <span className="text-emerald-700">GPS actif (+237)</span>
+            <span>{filteredPros.length} PROFESSIONNEL(S) RÉPERTORIÉ(S)</span>
+            <span className="text-emerald-700">Carte interactive</span>
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2 space-y-1.5">
@@ -470,11 +525,19 @@ export const InteractiveCameroonMap: React.FC<InteractiveCameroonMapProps> = ({
       )}
 
       {/* ================= LEAFLET MAP CONTAINER ================= */}
-      <div 
-        ref={mapContainerRef} 
-        className="w-full h-full flex-1 z-0" 
-        style={{ minHeight: '380px' }}
-      />
+      <div className="relative w-full min-h-[320px] flex-1 md:h-full md:min-h-0 z-0" style={{ minHeight: '320px' }}>
+        <div ref={mapContainerRef} className="absolute inset-0 h-full w-full" />
+        {mapTilesBlocked && (
+          <div className="absolute inset-0 z-[450] flex items-center justify-center bg-[#eef2ef]/90 p-5 text-center">
+            <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
+              <MapPin className="mx-auto h-8 w-8 text-[#155b40]" />
+              <h3 className="mt-2 text-sm font-semibold text-slate-900">La carte ne se charge pas</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-600">L’accès aux tuiles de carte est bloqué sur ce réseau. Les repères et la liste restent disponibles.</p>
+              <a href="https://www.google.com/maps/search/?api=1&query=Cameroun" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg bg-[#155b40] px-3 py-2 text-xs font-semibold text-white hover:bg-[#104b34]">Explorer le Cameroun sur Google Maps</a>
+            </div>
+          </div>
+        )}
+      </div>
 
     </div>
   );

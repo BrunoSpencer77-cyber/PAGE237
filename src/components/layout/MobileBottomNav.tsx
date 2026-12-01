@@ -7,7 +7,7 @@ import {
 
 interface MobileBottomNavProps {
   onOpenMessages: () => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenPublish?: () => void;
 }
 
@@ -54,8 +54,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <nav 
-      aria-label="Navigation mobile Alibaba style"
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 md:hidden shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 pt-1 pb-2 safe-area-pb"
+      aria-label="Navigation mobile"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e8e9e2] bg-[#fbfaf7]/95 px-2 pt-1 pb-2 shadow-[0_-4px_18px_rgba(28,41,34,0.05)] backdrop-blur-xl md:hidden safe-area-pb"
     >
       <div className="grid grid-cols-5 items-center justify-between text-center">
         {/* 1. [Accueil] */}
@@ -98,16 +98,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <span className="text-[11px] mt-0.5 tracking-tight font-medium">Catégories</span>
         </button>
 
-        {/* 3. [Publier] (Elevated center button Alibaba / Super App style) */}
-        <div className="flex justify-center items-center -mt-5">
+        {/* Publier */}
+        <div className="flex flex-col items-center justify-center gap-0.5">
           <button
             type="button"
             onClick={handlePublishClick}
-            className="w-13 h-13 rounded-full bg-gradient-to-tr from-[#005C3E] to-[#047851] text-white flex flex-col items-center justify-center shadow-[0_6px_20px_rgba(0,92,62,0.38)] border-3 border-white hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#155b40] text-white transition-colors hover:bg-[#104b34] active:bg-[#0c3e2b]"
             title="Publier une offre ou inscrire mon entreprise"
           >
-            <Plus className="w-6 h-6 stroke-[3]" />
+            <Plus className="h-5 w-5" strokeWidth={1.8} />
           </button>
+          <span className="text-[10px] font-medium text-slate-600">Publier</span>
         </div>
 
         {/* 4. [Messages] */}
@@ -120,7 +121,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <div className="relative">
             <MessageSquare className="w-5 h-5" />
             {unreadMessagesCount > 0 && (
-              <span className="absolute -top-1 -right-2 bg-rose-600 text-white font-black text-[9px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-xs animate-bounce">
+              <span className="absolute -top-1 -right-2 bg-rose-600 text-white font-semibold text-[9px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-xs">
                 {unreadMessagesCount}
               </span>
             )}

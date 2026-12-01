@@ -18,6 +18,8 @@ import { QrCodeView } from '../common/QrCodeView';
 import { RevenueAnalyticsChart } from './RevenueAnalyticsChart';
 import { VerifiedSellerKycModal } from '../verification/VerifiedSellerKycModal';
 import { ProStatsChart } from './ProStatsChart';
+import { ProfileMediaEditor } from '../profile/ProfileMediaEditor';
+import { uploadBusinessPhotos } from '../../services/businessPhotos';
 
 interface ProDashboardProps {
   onOpenMomoModal: (planTier: 'pro_monthly' | 'pro_quarterly' | 'pro_annual', planName: string, amount: number, proId: string) => void;
@@ -85,12 +87,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
   const [newSrvDuration, setNewSrvDuration] = useState(60);
   const [newSrvCapacity, setNewSrvCapacity] = useState('2 personnes');
   const [newSrvDetails, setNewSrvDetails] = useState('Climatisation, Eau chaude, Wi-Fi 5G, Petit-déjeuner inclus');
-  const [newSrvImage1, setNewSrvImage1] = useState('https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80');
-  const [newSrvImage2, setNewSrvImage2] = useState('https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&fit=crop&q=80');
-  const [squarePhotos, setSquarePhotos] = useState<string[]>([
-    'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&fit=crop&q=80'
-  ]);
+  const [servicePhotos, setServicePhotos] = useState<Array<{ file: File; preview: string }>>([]);
+  const [servicePhotoError, setServicePhotoError] = useState<string | null>(null);
+  const [isAddingService, setIsAddingService] = useState(false);
 
   // Video presentation state (30 to 90 seconds like Alibaba) (Bug 11)
   const [vendorVideoUrl, setVendorVideoUrl] = useState(effectivePro.videoUrl || 'https://assets.mixkit.co/videos/preview/mixkit-hotel-room-and-terrace-with-a-pool-view-41221-large.mp4');
@@ -99,7 +98,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
   const [videoNotice, setVideoNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [videoSourceMode, setVideoSourceMode] = useState<'FILE' | 'URL' | 'GALLERY'>('FILE');
 
-  // Anti-fraud CNI verification form state
+  // Anti-fraud vérification d’identité form state
   const [cniFullName, setCniFullName] = useState(effectivePro.cniFullName || 'Nguemo Jean-Paul');
   const [cniBirthDate, setCniBirthDate] = useState(effectivePro.cniBirthDate || '1980-03-15');
   const [cniIdNum, setCniIdNum] = useState(effectivePro.cniNumber || '110928374');
@@ -143,50 +142,66 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
     setTimeout(() => setProfileSaved(false), 2500);
   };
 
-  const handleAddService = (e: React.FormEvent) => {
+  const handleAddService = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSrvTitle) return;
+    if (!newSrvTitle.trim()) {
+      setServicePhotoError('Ajoutez un titre à votre offre avant de la publier.');
+      return;
+    }
+    setServicePhotoError(null);
+    setIsAddingService(true);
 
     const detailsList = newSrvDetails
       .split(',')
       .map(s => s.trim())
       .filter(Boolean);
 
-    addServiceToPro(effectivePro.id, {
-      professionalId: effectivePro.id,
-      title: newSrvTitle,
-      description: newSrvDesc,
-      priceXAF: Number(newSrvPrice),
-      durationMinutes: Number(newSrvDuration),
-      category: effectivePro.category,
-      images: squarePhotos.length > 0 ? squarePhotos : undefined,
-      featuredImage: squarePhotos[0] || undefined,
-      capacity: newSrvCapacity || undefined,
-      offerDetails: detailsList.length > 0 ? detailsList : undefined
-    });
+    try {
+      const images = await uploadBusinessPhotos(servicePhotos.map(photo => photo.file), `post-${Date.now()}`);
+      addServiceToPro(effectivePro.id, {
+        professionalId: effectivePro.id,
+        title: newSrvTitle,
+        description: newSrvDesc,
+        priceXAF: Number(newSrvPrice),
+        durationMinutes: Number(newSrvDuration),
+        category: effectivePro.category,
+        images: images.length > 0 ? images : undefined,
+        featuredImage: images[0] || undefined,
+        capacity: newSrvCapacity || undefined,
+        offerDetails: detailsList.length > 0 ? detailsList : undefined
+      });
 
-    setNewSrvTitle('');
-    setNewSrvDesc('');
-    setShowAddService(false);
-  };
-
-  const handleSquarePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        if (loadEvent.target?.result) {
-          setSquarePhotos(prev => [...prev, loadEvent.target!.result as string]);
-        }
-      };
-      reader.readAsDataURL(file);
+      servicePhotos.forEach(photo => URL.revokeObjectURL(photo.preview));
+      setServicePhotos([]);
+      setNewSrvTitle('');
+      setNewSrvDesc('');
+      setShowAddService(false);
+    } catch (error) {
+      setServicePhotoError(error instanceof Error ? error.message : 'Les photos n’ont pas pu être envoyées. Vérifiez le stockage Supabase.');
+    } finally {
+      setIsAddingService(false);
     }
   };
 
+  const handleSquarePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.currentTarget.value = '';
+    if (!files.length) return;
+    const validFiles = files.filter(file => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024);
+    const remainingSlots = Math.max(0, 5 - servicePhotos.length);
+    const selected = validFiles.slice(0, remainingSlots);
+    if (validFiles.length !== files.length || selected.length < validFiles.length) {
+      setServicePhotoError('Ajoutez au maximum 5 photos JPG, PNG ou WebP (5 Mo chacune).');
+    } else {
+      setServicePhotoError(null);
+    }
+    setServicePhotos(prev => [...prev, ...selected.map(file => ({ file, preview: URL.createObjectURL(file) }))]);
+  };
+
   const handleRemoveSquarePhoto = (idx: number) => {
-    setSquarePhotos(prev => prev.filter((_, i) => i !== idx));
+    const photo = servicePhotos[idx];
+    if (photo) URL.revokeObjectURL(photo.preview);
+    setServicePhotos(prev => prev.filter((_, i) => i !== idx));
   };
 
   const handleVideoFileSelected = (file: File) => {
@@ -294,9 +309,9 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
       });
 
       if (res.success) {
-        setCniSuccessMsg(`Dossier complet CNI et règlement de 2 500 FCFA transmis avec succès (Réf: ${res.transactionRef}). Le Super Admin va examiner vos pièces et activer votre badge vérifié.`);
+        setCniSuccessMsg(`Dossier d’identité et paiement de 2 500 FCFA transmis avec succès (Réf: ${res.transactionRef}). Le Super Admin va examiner vos pièces et activer votre badge vérifié.`);
       } else {
-        setCniErrorMsg(res.error || 'Erreur lors du traitement du dossier CNI.');
+        setCniErrorMsg(res.error || 'Erreur lors du traitement du dossier d’identité.');
       }
     } catch (err: any) {
       setCniErrorMsg(err?.message || 'Erreur de connexion.');
@@ -332,7 +347,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
     { id: 'location_map', label: 'Ma Localisation sur Carte', icon: MapPin },
     { id: 'services', label: `Mes Offres & Services (${effectivePro.services?.length || 0})`, icon: Wrench },
     { id: 'video_presentation', label: 'Vidéo Vendeur (30s-90s)', icon: Video },
-    { id: 'verification', label: 'Vérification CNI Anti-Fraude (2 500 FCFA)', icon: ShieldCheck },
+    { id: 'verification', label: 'Vérification d’identité anti-fraude (2 500 FCFA)', icon: ShieldCheck },
     { id: 'invoices', label: `Factures & Ventes (${proInvoices.length})`, icon: Receipt },
     { id: 'bookings', label: `Réservations (${proBookings.length})`, icon: Calendar },
     { id: 'profile', label: 'Mon Établissement', icon: Building2 },
@@ -582,7 +597,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                           Le Super Admin vous propose un contrat spécial : <strong>vous ne payez aucun abonnement mensuel fixe</strong> (0 FCFA/mois). En contrepartie, vous lui reversez <strong>5% de commission</strong> sur chaque vente ou réservation réalisée.
                         </p>
                         <p className="text-[11px] bg-black/10 p-2 rounded-xl border border-black/15 font-medium">
-                          ⚠️ <strong>Condition obligatoire :</strong> Toutes vos ventes et réservations doivent se faire directement sur le site PAGE_237 afin que le chiffre d'affaires soit tracé en toute transparence et que la commission de 5% soit calculée.
+                          <strong>Condition obligatoire :</strong> Toutes vos ventes et réservations doivent se faire directement sur le site PAGE_237 afin que le chiffre d'affaires soit tracé en toute transparence et que la commission de 5% soit calculée.
                         </p>
                       </div>
                     </div>
@@ -800,6 +815,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
 
             {/* 2. PROFILE TAB */}
             {activeTab === 'profile' && (
+              <div className="space-y-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <ProfileMediaEditor />
+              </div>
               <form onSubmit={handleSaveProfile} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
                 <h3 className="font-extrabold text-base text-slate-900">Modifier la fiche de l'établissement</h3>
                 
@@ -870,6 +889,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                   </button>
                 </div>
               </form>
+              </div>
             )}
 
             {/* 3. SERVICES TAB */}
@@ -954,33 +974,30 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                         />
                       </div>
 
-                      {/* Multi-Photo Inputs (e.g. Chambre + Douche in a single block) */}
-                      <div>
+                      <div className="sm:col-span-2">
                         <label className="font-bold text-slate-700 flex items-center gap-1.5">
                           <ImageIcon className="w-3.5 h-3.5 text-[#005C3E]" />
-                          Photo 1 (Chambre / Plat / Espace principal)
+                          Photos de l’offre <span className="font-normal text-slate-500">({servicePhotos.length}/5)</span>
                         </label>
                         <input
-                          type="url"
-                          placeholder="https://images.unsplash.com/..."
-                          value={newSrvImage1}
-                          onChange={(e) => setNewSrvImage1(e.target.value)}
-                          className="w-full mt-1 p-2 bg-white rounded-xl border border-slate-200 text-xs"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          onChange={handleSquarePhotoUpload}
+                          className="w-full mt-1 p-2 bg-white rounded-xl border border-slate-200 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-[#155b40]"
                         />
-                      </div>
-
-                      <div>
-                        <label className="font-bold text-slate-700 flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5 text-[#005C3E]" />
-                          Photo 2 (Douche & Salle de bain / Accompagnement)
-                        </label>
-                        <input
-                          type="url"
-                          placeholder="https://images.unsplash.com/..."
-                          value={newSrvImage2}
-                          onChange={(e) => setNewSrvImage2(e.target.value)}
-                          className="w-full mt-1 p-2 bg-white rounded-xl border border-slate-200 text-xs"
-                        />
+                        <p className="mt-1 text-[11px] text-slate-500">Jusqu’à 5 photos. Les deux premières apparaîtront sur l’annonce; les autres seront visibles en ouvrant les photos.</p>
+                        {servicePhotoError && <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{servicePhotoError}</p>}
+                        {servicePhotos.length > 0 && (
+                          <div className="mt-3 grid grid-cols-3 sm:grid-cols-5 gap-2">
+                            {servicePhotos.map((photo, index) => (
+                              <div key={`${photo.file.name}-${index}`} className="relative aspect-square overflow-hidden rounded-xl border border-slate-200">
+                                <img src={photo.preview} alt={`Aperçu ${index + 1}`} className="h-full w-full object-cover" />
+                                <button type="button" onClick={() => handleRemoveSquarePhoto(index)} className="absolute inset-x-1 bottom-1 rounded-md bg-black/70 py-1 text-[10px] font-semibold text-white">Retirer</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="sm:col-span-2">
@@ -997,8 +1014,8 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
 
                     <div className="flex justify-end gap-2 pt-2">
                       <button type="button" onClick={() => setShowAddService(false)} className="px-4 py-2 text-slate-500 font-bold">Annuler</button>
-                      <button type="submit" className="px-5 py-2 bg-[#005C3E] text-white font-bold rounded-xl shadow-xs hover:bg-[#086F4B]">
-                        Enregistrer l'offre multi-photos
+                      <button type="submit" disabled={isAddingService} className="px-5 py-2 bg-[#005C3E] text-white font-bold rounded-xl shadow-xs hover:bg-[#086F4B] disabled:opacity-60">
+                        {isAddingService ? 'Publication…' : 'Publier l’offre'}
                       </button>
                     </div>
                   </form>
@@ -1798,7 +1815,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                             ? 'bg-emerald-100 text-[#005C3E]'
                             : 'bg-red-100 text-red-700'
                         }`}>
-                          {vendorVideoDuration} secondes {vendorVideoDuration >= 30 && vendorVideoDuration <= 90 ? '✓ Conforme' : '⚠️ Non conforme'}
+                          {vendorVideoDuration} secondes {vendorVideoDuration >= 30 && vendorVideoDuration <= 90 ? '· Conforme' : '· À corriger'}
                         </span>
                       </div>
                       <input
@@ -1916,7 +1933,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
               </div>
             )}
 
-            {/* 11. VERIFICATION CNI ANTI-FRAUDE (2 500 FCFA - PAIEMENT SUPER ADMIN DIRECT) */}
+            {/* 11. VERIFICATION vérification d’identité anti-fraude (2 500 FCFA - PAIEMENT SUPER ADMIN DIRECT) */}
             {activeTab === 'verification' && (
               <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -1926,10 +1943,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     </div>
                     <div>
                       <h3 className="font-extrabold text-base text-slate-900">
-                        Vérification CNI Anti-Fraude & Badge Officiel (+237)
+                        Vérification d’identité anti-fraude & Badge Officiel (+237)
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Pour éviter les fraudes et arnaques, soumettez votre CNI (Recto/Verso) et photo avec CNI. Le Super Admin valide votre identité.
+                        Pour éviter les fraudes et arnaques, soumettez votre document d'identité (Recto/Verso) et photo de vérification. Le Super Admin valide votre identité.
                       </p>
                     </div>
                   </div>
@@ -1951,10 +1968,10 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                       FLOW OFFICIEL EN 5 ÉTAPES
                     </div>
                     <h3 className="text-lg font-black text-white">
-                      Vérification Biométrique CNI & Badge Vendeur Vérifié
+                      Vérification biométrique & badge vendeur vérifié
                     </h3>
                     <p className="text-xs text-emerald-100 max-w-xl">
-                      Scannez votre CNI recto/verso, passez la détection live de vivacité Smile Identity (&gt; 90%), puis activez votre badge officiel et boostez vos offres en tête de liste.
+                      Scannez votre documents recto/verso, passez la détection live de vivacité Smile Identity (&gt; 90%), puis activez votre badge officiel et boostez vos offres en tête de liste.
                     </p>
                   </div>
                   <button
@@ -1982,7 +1999,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     </strong>
                     {currentPro.cniNumber && (
                       <span className="text-slate-500 text-[11px] block sm:inline sm:ml-2">
-                        (CNI N° : {currentPro.cniNumber})
+                        (N° de pièce d’identité : {currentPro.cniNumber})
                       </span>
                     )}
                   </div>
@@ -2022,7 +2039,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                   {/* Personal details */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="font-bold text-slate-700">Nom et Prénom (selon la CNI)</label>
+                      <label className="font-bold text-slate-700">Nom et Prénom (selon la pièce d’identité)</label>
                       <input
                         type="text"
                         value={cniFullName}
@@ -2034,7 +2051,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     </div>
 
                     <div>
-                      <label className="font-bold text-slate-700">Date de naissance sur la CNI</label>
+                      <label className="font-bold text-slate-700">Date de naissance sur la pièce d’identité</label>
                       <input
                         type="date"
                         value={cniBirthDate}
@@ -2045,7 +2062,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     </div>
 
                     <div>
-                      <label className="font-bold text-slate-700">Numéro de la CNI camerounaise</label>
+                      <label className="font-bold text-slate-700">Numéro de la pièce d'identité camerounaise</label>
                       <input
                         type="text"
                         value={cniIdNum}
@@ -2057,11 +2074,11 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     </div>
                   </div>
 
-                  {/* Anti-fraud documents: Recto, Verso, and Selfie holding CNI */}
+                  {/* Anti-fraud documents: Recto, Verso, and Selfie holding document d'identité */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                       <label className="font-bold text-slate-700 block">
-                        1. Scan CNI Recto
+                        1. Scan Document recto
                       </label>
                       <input
                         type="url"
@@ -2073,14 +2090,14 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                       />
                       {cniRecto && (
                         <div className="h-28 rounded-xl overflow-hidden border border-slate-200 bg-black/5 mt-2">
-                          <img src={cniRecto} alt="CNI Recto" className="w-full h-full object-cover" />
+                          <img src={cniRecto} alt="Document recto" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>
 
                     <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                       <label className="font-bold text-slate-700 block">
-                        2. Scan CNI Verso
+                        2. Scan Document verso
                       </label>
                       <input
                         type="url"
@@ -2092,26 +2109,26 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                       />
                       {cniVerso && (
                         <div className="h-28 rounded-xl overflow-hidden border border-slate-200 bg-black/5 mt-2">
-                          <img src={cniVerso} alt="CNI Verso" className="w-full h-full object-cover" />
+                          <img src={cniVerso} alt="Document verso" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>
 
                     <div className="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-200 space-y-2">
                       <label className="font-bold text-emerald-950 block">
-                        3. Photo avec CNI en main (Anti-Arnaque)
+                        3. Photo de vérification en main (Anti-Arnaque)
                       </label>
                       <input
                         type="url"
                         value={cniSelfie}
                         onChange={(e) => setCniSelfie(e.target.value)}
-                        placeholder="URL de la photo tenant la CNI"
+                        placeholder="URL de la photo tenant la pièce d’identité"
                         className="w-full p-2 bg-white rounded-xl border border-slate-200 text-[11px]"
                         required
                       />
                       {cniSelfie && (
                         <div className="h-28 rounded-xl overflow-hidden border border-emerald-200 bg-black/5 mt-2">
-                          <img src={cniSelfie} alt="Selfie tenant la CNI" className="w-full h-full object-cover" />
+                          <img src={cniSelfie} alt="Selfie tenant la pièce d’identité" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>
@@ -2123,7 +2140,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                       <div className="flex items-center gap-2">
                         <Smartphone className="w-5 h-5 text-amber-700" />
                         <h4 className="font-black text-sm text-amber-950">
-                          Règlement des frais de vérification CNI (2 500 FCFA)
+                          Règlement des frais de vérification d’identité (2 500 FCFA)
                         </h4>
                       </div>
                       <span className="font-black text-xs text-amber-900 bg-amber-200/60 px-2.5 py-1 rounded-lg">
@@ -2204,7 +2221,7 @@ export const ProDashboard: React.FC<ProDashboardProps> = ({ onOpenMomoModal, onO
                     ) : (
                       <ShieldCheck className="w-5 h-5 text-[#E5A910]" />
                     )}
-                    {isSubmittingCni ? 'Traitement du dossier & paiement...' : 'Soumettre le dossier CNI + Payer 2 500 FCFA'}
+                    {isSubmittingCni ? 'Traitement du dossier & paiement...' : 'Soumettre le dossier d’identité + Payer 2 500 FCFA'}
                   </button>
                 </form>
               </div>

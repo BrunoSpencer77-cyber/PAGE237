@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { ShieldCheck, ArrowLeft, Phone, MapPin, Mail, HelpCircle, FileText, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export const AboutPage: React.FC = () => {
   const { setActiveView } = useApp();
@@ -39,89 +39,10 @@ export const AboutPage: React.FC = () => {
             <ul className="space-y-2 list-disc pl-5">
               <li><strong>Vérification Manuelle :</strong> Chaque établissement peut soumettre son RCCM, NIU ou agrément pour prouver son existence légale.</li>
               <li><strong>Contact Direct :</strong> Les clients échangent sans intermédiaire par WhatsApp ou appel téléphonique.</li>
-              <li><strong>Intégration Mobile Money :</strong> Souscriptions simplifiées via MTN MoMo et Orange Money en Franc CFA (XAF).</li>
-              <li><strong>Protection Anti-fraude :</strong> Algorithme Python détectant les abus et protégeant la visibilité des entreprises.</li>
+              <li><strong>Paiements :</strong> Les moyens réellement disponibles sont présentés avant confirmation de la commande.</li>
+              <li><strong>Protection Anti-fraude :</strong> Des contrôles contribuent à repérer les abus et à protéger la qualité des échanges.</li>
             </ul>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const TermsPage: React.FC = () => {
-  const { setActiveView } = useApp();
-
-  return (
-    <div className="bg-slate-50 min-h-screen py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
-        <button
-          onClick={() => setActiveView('home')}
-          className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-black text-slate-700 shadow-xs hover:border-[#005C3E] hover:text-[#005C3E] hover:shadow-md transition-all active:scale-95 group mb-6"
-        >
-          <span className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 group-hover:bg-[#005C3E]/10 group-hover:text-[#005C3E] group-hover:-translate-x-0.5 transition-all">
-            <ArrowLeft className="w-3.5 h-3.5" />
-          </span>
-          <span>Retour à l'accueil</span>
-        </button>
-
-        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/90 shadow-sm space-y-6 text-xs text-slate-700 leading-relaxed">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Conditions Générales d'Utilisation (CGU)
-          </h1>
-          <p className="text-slate-500 text-[11px]">
-            Dernière mise à jour : Février 2025 • Conforme au cadre réglementaire des communications électroniques au Cameroun (+237).
-          </p>
-
-          <h3 className="font-bold text-slate-900 text-sm">1. Objet du service</h3>
-          <p>
-            PAGE_237 est un service d'annuaire et de mise en relation professionnelle au Cameroun. Les informations sont fournies par les établissements sous leur responsabilité.
-          </p>
-
-          <h3 className="font-bold text-slate-900 text-sm">2. Engagements des professionnels</h3>
-          <p>
-            Tout professionnel inscrit s'engage à publier des informations véridiques, des tarifs en Franc CFA (XAF) loyaux et à honorer les devis ou rendez-vous acceptés.
-          </p>
-
-          <h3 className="font-bold text-slate-900 text-sm">3. Abonnements et Période de Grâce</h3>
-          <p>
-            Les abonnements Pro (mensuel, trimestriel, annuel) bénéficient d'une période de grâce de 7 jours consécutifs après la date de fin prévue, permettant le maintien de la fiche sans interruption brutale de service.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const PrivacyPage: React.FC = () => {
-  const { setActiveView } = useApp();
-
-  return (
-    <div className="bg-slate-50 min-h-screen py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
-        <button
-          onClick={() => setActiveView('home')}
-          className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-black text-slate-700 shadow-xs hover:border-[#005C3E] hover:text-[#005C3E] hover:shadow-md transition-all active:scale-95 group mb-6"
-        >
-          <span className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 group-hover:bg-[#005C3E]/10 group-hover:text-[#005C3E] group-hover:-translate-x-0.5 transition-all">
-            <ArrowLeft className="w-3.5 h-3.5" />
-          </span>
-          <span>Retour à l'accueil</span>
-        </button>
-
-        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/90 shadow-sm space-y-6 text-xs text-slate-700 leading-relaxed">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Politique de Confidentialité & Protection des Données
-          </h1>
-
-          <p>
-            La protection de vos données personnelles est une priorité pour PAGE_237. Nous appliquons le principe de minimisation des données : seuls les numéros de téléphone et adresses nécessaires à la mise en relation sont collectés.
-          </p>
-
-          <h3 className="font-bold text-slate-900 text-sm">Sécurité des justificatifs de vérification</h3>
-          <p>
-            Les documents officiels soumis (RCCM, NIU, CNI) sont conservés dans un espace Firestore hautement sécurisé, accessible uniquement aux administrateurs habilités, et ne sont jamais publiés sur les fiches publiques des utilisateurs.
-          </p>
         </div>
       </div>
     </div>
@@ -138,7 +59,7 @@ export const FaqPage: React.FC = () => {
     },
     {
       q: "Quels sont les moyens de paiement acceptés pour les formules Pro ?",
-      a: "PAGE_237 accepte directement les paiements Mobile Money via MTN MoMo (*126#) et Orange Money (#150#) en Franc CFA (XAF), avec émission immédiate d'une facture officielle."
+      a: "Les moyens réellement disponibles sont indiqués avant la commande. L’intégration de paiements Mobile Money réels doit être confirmée avant tout paiement ; ne communiquez jamais votre code PIN ou code secret."
     },
     {
       q: "Que se passe-t-il lorsque mon abonnement expire ?",

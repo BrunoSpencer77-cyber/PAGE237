@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Professional, ServiceItem } from '../../types';
 import { MetalBadge } from '../common/MetalBadge';
+import { PhotoGallery, PhotoZoom } from '../common/PhotoGallery';
 import { 
   ArrowLeft, MapPin, Phone, MessageSquare, Star, ShieldCheck, 
   Clock, Share2, AlertTriangle, Calendar, Check, Send, Heart,
@@ -167,12 +168,13 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
         <div className="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden mb-8">
           {/* Cover Banner */}
           <div className="relative h-56 sm:h-72 md:h-80 w-full bg-slate-900 overflow-hidden">
-            <img 
-              src={pro.coverUrl || 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1200&h=400&fit=crop&q=80'} 
-              alt={pro.name}
-              className="w-full h-full object-cover object-center"
+            <PhotoZoom
+              src={pro.coverUrl || 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1200&h=400&fit=crop&q=80'}
+              alt={`Photo de couverture de ${pro.name}`}
+              className="absolute inset-0 z-0 h-full w-full"
+              imageClassName="h-full w-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
 
             {/* Verification Badge & Category on Cover */}
             <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
@@ -194,12 +196,13 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                 {/* Circular Avatar / Logo with Green Ring (only avatar overlaps cover) */}
                 <div className="-mt-16 sm:-mt-20 relative w-28 h-28 sm:w-36 sm:h-36 rounded-3xl overflow-hidden bg-white border-4 border-white shadow-2xl shrink-0 ring-4 ring-[#005C3E]/20">
-                  <img 
-                    src={pro.logoUrl || 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=300&h=300&fit=crop&q=80'} 
-                    alt={pro.name}
-                    className="w-full h-full object-cover"
+                  <PhotoZoom
+                    src={pro.logoUrl || 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=300&h=300&fit=crop&q=80'}
+                    alt={`Photo de profil de ${pro.name}`}
+                    className="absolute inset-0 h-full w-full"
+                    imageClassName="h-full w-full object-cover"
                   />
-                  <div className="absolute bottom-1 right-1 bg-[#005C3E] text-white p-1 rounded-full border-2 border-white shadow">
+                  <div className="pointer-events-none absolute bottom-1 right-1 bg-[#005C3E] text-white p-1 rounded-full border-2 border-white shadow">
                     <ShieldCheck className="w-4 h-4 text-emerald-300" />
                   </div>
                 </div>
@@ -226,11 +229,19 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
               {/* Instagram-Style Primary Action Buttons */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2">
                 <button
-                  onClick={() => handleWhatsAppClick()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebd5a] text-white font-extrabold text-sm shadow-md transition-all active:scale-95"
+                  onClick={() => onOpenChat(pro)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#155b40] hover:bg-[#104b34] text-white font-extrabold text-sm shadow-md transition-all active:scale-95"
                 >
-                  <MessageSquare className="w-4 h-4 fill-white" />
-                  <span>WhatsApp direct</span>
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Message</span>
+                </button>
+
+                <button
+                  onClick={() => handleWhatsAppClick()}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-sm transition-all"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>WhatsApp</span>
                 </button>
 
                 <button
@@ -250,14 +261,6 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
                   <span className="hidden sm:inline">Carte GPS</span>
                 </button>
 
-                <button
-                  onClick={() => onOpenChat(pro)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition-all"
-                  title="Message privé"
-                >
-                  <MessageSquare className="w-4 h-4 text-slate-600" />
-                  <span className="hidden sm:inline">Message</span>
-                </button>
               </div>
             </div>
 
@@ -424,34 +427,7 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
                     <div>
                       {/* Multi-Photo Block (Photo 1 Chambre/Plat + Photo 2 Douche/Détail) */}
                       <div className="relative bg-slate-100 overflow-hidden">
-                        {photos.length > 1 ? (
-                          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100">
-                            {photos.slice(0, 2).map((imgUrl, pIdx) => (
-                              <div key={pIdx} className="relative h-44 rounded-2xl overflow-hidden bg-slate-200">
-                                <img 
-                                  src={imgUrl} 
-                                  alt={`${service.title} - Vue ${pIdx + 1}`} 
-                                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" 
-                                />
-                                <span className="absolute bottom-1.5 left-1.5 text-[9px] font-black uppercase tracking-wider bg-black/75 backdrop-blur-md text-white px-2 py-0.5 rounded-md">
-                                  {pro.category.includes('Hôtel') 
-                                    ? (pIdx === 0 ? '📷 Chambre' : '🚿 Douche & SDB') 
-                                    : pro.category.includes('Restaurant') 
-                                    ? (pIdx === 0 ? '🍲 Plat' : '🥗 Détail') 
-                                    : `Vue ${pIdx + 1}`}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="relative h-48 w-full bg-slate-200">
-                            <img 
-                              src={photos[0]} 
-                              alt={service.title} 
-                              className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" 
-                            />
-                          </div>
-                        )}
+                        <PhotoGallery images={photos.slice(0, 5)} alt={service.title} className="h-48 w-full" />
 
                         {/* Price Tag in FCFA */}
                         <div className="absolute top-3 right-3 flex items-center gap-1.5">
@@ -505,18 +481,27 @@ export const CompanyProfilePage: React.FC<CompanyProfilePageProps> = ({
                     </div>
 
                     {/* Action Buttons for this specific proposition */}
-                    <div className="p-5 pt-0 flex items-center gap-2">
+                    <div className="p-5 pt-0 grid grid-cols-3 gap-2">
+                      <button
+                        onClick={() => onOpenChat(pro)}
+                        className="rounded-xl bg-[#155b40] px-3 py-2.5 text-white font-bold text-xs transition-colors hover:bg-[#104b34] flex items-center justify-center gap-1.5"
+                        title="Discuter dans la messagerie PAGE237"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        Message
+                      </button>
                       <button
                         onClick={() => handleWhatsAppClick(service.title, service.priceXAF)}
-                        className="p-2.5 rounded-xl bg-emerald-50 text-[#005C3E] hover:bg-emerald-100 font-bold transition-colors border border-emerald-200"
-                        title="Contacter sur WhatsApp pour cette chambre"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[#005C3E] hover:bg-emerald-100 font-semibold transition-colors flex items-center justify-center gap-1.5"
+                        title="Contacter sur WhatsApp"
                       >
-                        <MessageSquare className="w-4 h-4 fill-[#005C3E]" />
+                        <MessageSquare className="w-4 h-4" />
+                        WhatsApp
                       </button>
 
                       <button
                         onClick={() => onOpenBooking(pro, service)}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#005C3E] hover:bg-[#086F4B] text-white text-xs font-extrabold shadow-sm hover:shadow transition-all text-center flex items-center justify-center gap-1.5"
+                        className="rounded-xl bg-[#eff5ef] px-3 py-2.5 text-[#155b40] hover:bg-[#e5efe6] text-xs font-semibold transition-all text-center flex items-center justify-center gap-1.5"
                       >
                         <Calendar className="w-3.5 h-3.5" />
                         <span>Réserver cette offre</span>

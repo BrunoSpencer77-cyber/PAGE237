@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/layout/Navbar';
 import { MobileHeader } from './components/layout/MobileHeader';
@@ -21,15 +22,17 @@ import { ClientDashboard } from './components/dashboard/ClientDashboard';
 import { ProDashboard } from './components/dashboard/ProDashboard';
 import { ModeratorDashboard } from './components/dashboard/ModeratorDashboard';
 import { SuperAdminDashboard } from './components/dashboard/SuperAdminDashboard';
-import { AboutPage, TermsPage, PrivacyPage, FaqPage } from './components/common/StaticPages';
+import { AboutPage, FaqPage } from './components/common/StaticPages';
+import { CookiesPage, PrivacyPage, SalesTermsPage, TermsPage } from './components/common/LegalPages';
 import { InteractiveCameroonMap } from './components/map/InteractiveCameroonMap';
 import { NotificationToast } from './components/common/NotificationToast';
 import { LocationMapModal } from './components/common/LocationMapModal';
 import { RegisterEnterpriseModal } from './components/enterprise/RegisterEnterpriseModal';
 import { WeeklyFeedbackModal } from './components/common/WeeklyFeedbackModal';
 import { Professional, ServiceItem } from './types';
-import { Plus } from 'lucide-react';
 import { DevenirVendeurPage } from './components/enterprise/DevenirVendeurPage';
+import { EntrySplash } from './components/common/EntrySplash';
+import { AccountPrompts } from './components/common/AccountPrompts';
 
 const MainAppContent: React.FC = () => {
   const { 
@@ -47,6 +50,7 @@ const MainAppContent: React.FC = () => {
 
   // Modals state
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
   const [chatOpen, setChatOpen] = useState(false);
   const [chatTargetPro, setChatTargetPro] = useState<Professional | null>(null);
 
@@ -78,9 +82,22 @@ const MainAppContent: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  const openAuthModal = (mode: 'login' | 'register' = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
+
+  const handleOpenMessages = () => {
+    if (!currentUser || currentUser.role === 'VISITOR') {
+      openAuthModal('login');
+      return;
+    }
+    setChatOpen(true);
+  };
+
   const handleOpenBooking = (pro: Professional, service?: ServiceItem) => {
     if (!currentUser || currentUser.role === 'VISITOR') {
-      setAuthModalOpen(true);
+      openAuthModal('login');
       return;
     }
     setBookingModalPro(pro);
@@ -89,7 +106,7 @@ const MainAppContent: React.FC = () => {
 
   const handleOpenQuote = (pro: Professional) => {
     if (!currentUser || currentUser.role === 'VISITOR') {
-      setAuthModalOpen(true);
+      openAuthModal('login');
       return;
     }
     setQuoteModalPro(pro);
@@ -97,7 +114,7 @@ const MainAppContent: React.FC = () => {
 
   const handleOpenChatWithPro = (pro: Professional) => {
     if (!currentUser || currentUser.role === 'VISITOR') {
-      setAuthModalOpen(true);
+      openAuthModal('login');
       return;
     }
     setChatTargetPro(pro);
@@ -123,14 +140,14 @@ const MainAppContent: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-white text-slate-900 selection:bg-[#005C3E] selection:text-white">
       {/* 1. Mobile Header (Optimized for iPhone with sticky search & bottom-sheet filter) */}
       <MobileHeader 
-        onOpenAuth={() => setAuthModalOpen(true)} 
+        onOpenAuth={openAuthModal}
       />
 
       {/* 2. Desktop Navigation Header (Hidden on Mobile) */}
       <div className="hidden md:block">
         <Navbar 
-          onOpenAuth={() => setAuthModalOpen(true)} 
-          onOpenMessages={() => setChatOpen(true)} 
+          onOpenAuth={openAuthModal}
+          onOpenMessages={handleOpenMessages}
         />
       </div>
 
@@ -146,10 +163,8 @@ const MainAppContent: React.FC = () => {
             <FeaturedPros 
               onSelectPro={handleOpenProDetail}
               onOpenBookingModal={handleOpenBooking}
+              onOpenChat={handleOpenChatWithPro}
             />
-            <div className="hidden md:block">
-              <HowItWorks />
-            </div>
           </>
         )}
 
@@ -157,6 +172,7 @@ const MainAppContent: React.FC = () => {
           <ExploreView 
             onSelectPro={handleOpenProDetail}
             onOpenBookingModal={handleOpenBooking}
+            onOpenChat={handleOpenChatWithPro}
           />
         )}
 
@@ -237,55 +253,27 @@ const MainAppContent: React.FC = () => {
           <DevenirVendeurPage 
             onBack={() => setActiveView('home')} 
             onCompleted={() => setActiveView('pro-dashboard')}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenAuth={openAuthModal}
           />
         )}
 
         {activeView === 'about' && <AboutPage />}
         {activeView === 'terms' && <TermsPage />}
+        {activeView === 'sales-terms' && <SalesTermsPage />}
         {activeView === 'privacy' && <PrivacyPage />}
+        {activeView === 'cookies' && <CookiesPage />}
         {activeView === 'faq' && <FaqPage />}
       </main>
 
-      {/* Floating Action Button for Mobile: Vendre / Inscrire (Alibaba Style) */}
-      {activeView !== 'company-profile' && activeView !== 'devenir-vendeur' && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!currentUser || currentUser.role === 'VISITOR') {
-              setAuthModalOpen(true);
-            } else {
-              setActiveView('devenir-vendeur');
-            }
-          }}
-          className="fixed right-4 bottom-20 z-30 md:hidden bg-gradient-to-r from-[#005C3E] to-[#086F4B] text-white px-3.5 py-2.5 rounded-full shadow-[0_6px_20px_rgba(0,92,62,0.4)] flex items-center gap-1.5 text-xs font-black border border-emerald-400/40 cursor-pointer active:scale-95 transition-all"
-          title="Inscrire une entreprise ou publier une offre"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Vendre / Inscrire</span>
-        </button>
-      )}
-
       {/* Global Real-time Message Notification Toast */}
       <NotificationToast />
+      <AccountPrompts user={currentUser} authModalOpen={authModalOpen} />
 
       {/* Mobile Sticky Bottom Navigation Bar (5-icons Alibaba Style) */}
       <MobileBottomNav 
-        onOpenMessages={() => {
-          if (!currentUser || currentUser.role === 'VISITOR') {
-            setAuthModalOpen(true);
-            return;
-          }
-          setChatOpen(true);
-        }}
-        onOpenAuth={() => setAuthModalOpen(true)}
-        onOpenPublish={() => {
-          if (!currentUser || currentUser.role === 'VISITOR') {
-            setAuthModalOpen(true);
-          } else {
-            setActiveView('devenir-vendeur');
-          }
-        }}
+        onOpenMessages={handleOpenMessages}
+        onOpenAuth={openAuthModal}
+        onOpenPublish={() => setActiveView('devenir-vendeur')}
       />
 
       {/* Bottom Footer (Hidden on small mobile screens to keep view clean, visible on tablet/desktop) */}
@@ -321,6 +309,7 @@ const MainAppContent: React.FC = () => {
 
       <AuthModal 
         isOpen={authModalOpen}
+        initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
       />
 
@@ -352,9 +341,21 @@ const MainAppContent: React.FC = () => {
 };
 
 export default function App() {
+  const [showEntrySplash, setShowEntrySplash] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowEntrySplash(false), 720);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <AppProvider>
-      <MainAppContent />
-    </AppProvider>
+    <MotionConfig reducedMotion="user">
+      <AppProvider>
+        <MainAppContent />
+      </AppProvider>
+      <AnimatePresence>
+        {showEntrySplash && <EntrySplash key="page237-entry" />}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

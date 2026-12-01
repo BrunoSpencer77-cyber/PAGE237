@@ -210,38 +210,38 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({ onSelectCategory
         </div>
 
         {/* Categories Grid Display */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:gap-5">
           {filteredCategories.map((cat) => {
             const count = professionals.filter(p => p.category === cat.name).length;
             return (
               <div
                 key={cat.id}
                 onClick={() => handleSelectCategory(cat.name)}
-                className="group bg-white rounded-3xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-lg hover:border-[#005C3E]/50 transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-98"
+                className="group bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-200/90 shadow-2xs hover:shadow-lg hover:border-[#005C3E]/50 transition-all duration-200 flex min-h-52 sm:min-h-64 flex-col justify-between cursor-pointer active:scale-[0.99]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-4">
-                    <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#005C3E] group-hover:bg-[#005C3E] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-2xs">
-                      {getCategoryIcon(cat.iconName || cat.name, "w-7 h-7")}
+                    <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#eff5ef] text-[#155b40] group-hover:bg-[#155b40] group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                      {getCategoryIcon(cat.iconName || cat.name, "w-5 h-5 sm:w-7 sm:h-7")}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-100 group-hover:bg-emerald-50 group-hover:text-[#005C3E] text-slate-600 transition-colors">
-                      {count} {count > 1 ? 'entreprises' : 'entreprise'}
+                    <span className="inline-flex max-w-full items-center gap-1 text-[9px] sm:text-[11px] font-semibold px-2 py-1 rounded-full bg-slate-100 group-hover:bg-emerald-50 group-hover:text-[#005C3E] text-slate-600 transition-colors">
+                      {count} {count > 1 ? 'résultats' : 'résultat'}
                     </span>
                   </div>
 
-                  <h3 className="font-extrabold text-slate-900 text-lg group-hover:text-[#005C3E] transition-colors">
+                  <h3 className="font-semibold text-slate-900 text-sm sm:text-lg group-hover:text-[#005C3E] transition-colors leading-snug">
                     {cat.name}
                   </h3>
 
-                  <p className="text-xs text-slate-500 font-normal mt-1.5 line-clamp-2 leading-relaxed">
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-normal mt-1.5 line-clamp-3 leading-relaxed">
                     {cat.description || 'Prestations certifiées, artisans qualifiés et professionnels disponibles au Cameroun.'}
                   </p>
                 </div>
 
-                <div className="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between text-xs font-black text-[#005C3E]">
-                  <span>Voir les offres & établissements</span>
-                  <div className="w-7 h-7 rounded-full bg-emerald-50 text-[#005C3E] group-hover:bg-[#005C3E] group-hover:text-white flex items-center justify-center transition-all group-hover:translate-x-1">
-                    <ChevronRight className="w-4 h-4" />
+                <div className="pt-3 sm:pt-5 mt-3 sm:mt-5 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px] sm:text-xs font-semibold text-[#155b40]">
+                  <span>Voir les offres</span>
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full bg-emerald-50 text-[#155b40] group-hover:bg-[#155b40] group-hover:text-white flex items-center justify-center transition-all group-hover:translate-x-1">
+                    <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                 </div>
               </div>

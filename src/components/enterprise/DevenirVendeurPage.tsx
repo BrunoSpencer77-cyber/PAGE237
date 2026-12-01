@@ -7,11 +7,12 @@ import {
   Sparkles, Award, Crown, MapPin, Phone, Clock, FileText, Image as ImageIcon,
   AlertCircle
 } from 'lucide-react';
+import { deleteBusinessPhotos, uploadBusinessPhotos } from '../../services/businessPhotos';
 
 export interface DevenirVendeurPageProps {
   onBack?: () => void;
   onCompleted?: () => void;
-  onOpenAuth?: () => void;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
 
 export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
@@ -28,7 +29,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
   } = useApp();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [selectedPlan, setSelectedPlan] = useState<'plan_3000' | 'plan_5000' | 'plan_10000'>('plan_5000');
+  const [selectedPlan, setSelectedPlan] = useState<'free' | 'plan_3000' | 'plan_5000' | 'plan_10000'>('plan_5000');
 
   // Form states
   const [name, setName] = useState('');
@@ -45,70 +46,24 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
   // First service/offer
   const [initialServiceName, setInitialServiceName] = useState('');
   const [initialServicePrice, setInitialServicePrice] = useState('15000');
-  const [initialServiceImage, setInitialServiceImage] = useState('https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80');
+  const [initialServicePhotos, setInitialServicePhotos] = useState<Array<{ file: File; preview: string }>>([]);
 
   const [similarityWarning, setSimilarityWarning] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const plans = [
-    {
-      id: 'plan_3000',
-      tier: 'BRONZE',
-      name: 'Formule Standard (Bronze)',
-      price: '3 000 FCFA / mois',
-      subtitle: 'Essai gratuit 1er mois',
-      badge: 'Bronze',
-      icon: Award,
-      color: 'border-amber-600 bg-amber-50/50',
-      features: [
-        'Vitrine en ligne certifiée au Cameroun',
-        'Jusqu\'à 3 offres & prestations',
-        'Bouton d\'appel direct et WhatsApp',
-        '1 demande d\'assistance Super Admin par mois',
-        'Statistiques de base (clics et vues)'
-      ]
-    },
-    {
-      id: 'plan_5000',
-      tier: 'ARGENT',
-      name: 'Formule Professionnelle (Argent)',
-      price: '5 000 FCFA / mois',
-      subtitle: 'La plus populaire au Cameroun',
-      badge: 'Argent',
-      icon: ShieldCheck,
-      recommended: true,
-      color: 'border-slate-400 bg-slate-50',
-      features: [
-        'Tout ce qui est inclus dans Bronze',
-        'Badge Argent vérifié à reflets métalliques',
-        'Jusqu\'à 10 offres avec multi-photos',
-        'Ajout de vidéos de présentation (30s-90s)',
-        '5 demandes d\'assistance Super Admin par mois',
-        'Support client prioritaire WhatsApp 7j/7',
-        'Graphiques d\'évolution des clics et appels'
-      ]
-    },
-    {
-      id: 'plan_10000',
-      tier: 'OR',
-      name: 'Formule Élite & Empire (Or)',
-      price: '10 000 FCFA / mois',
-      subtitle: 'Visibilité maximale N°1 sur PAGE 237',
-      badge: 'Or',
-      icon: Crown,
-      color: 'border-amber-400 bg-amber-100/30',
-      features: [
-        'Tout ce qui est inclus dans Argent',
-        'Badge Or Massif avec couronne dorée',
-        'Priorité absolue dans la recherche & classement',
-        'Offres illimitées avec photos haute qualité',
-        'Assistance directe illimitée avec le Super Admin',
-        'Bannières publicitaires en tête de catégorie',
-        'Accès aux campagnes sponsorisées'
-      ]
-    }
-  ];
+  const plans = SUBSCRIPTION_PLANS.map((plan) => ({
+    id: plan.tier,
+    tier: plan.badgeMetal || plan.tier,
+    name: plan.name,
+    subtitle: plan.subtitle,
+    price: plan.priceXAF === 0
+      ? 'Gratuit'
+      : `${new Intl.NumberFormat('fr-FR').format(plan.priceXAF)} FCFA ${plan.period}`,
+    icon: plan.tier === 'free' ? Sparkles : plan.badgeMetal === 'OR' ? Crown : plan.badgeMetal === 'ARGENT' ? ShieldCheck : Award,
+    recommended: plan.recommended,
+    features: plan.features,
+  }));
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -127,7 +82,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
   const handleProceedToForm = () => {
     if (!currentUser || currentUser.role === 'VISITOR') {
       if (onOpenAuth) {
-        onOpenAuth();
+        onOpenAuth('register');
       } else {
         setActiveView('home');
       }
@@ -137,7 +92,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -151,7 +106,23 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
       return;
     }
 
+    if (initialServicePhotos.length && !initialServiceName.trim()) {
+      setErrorMsg('Ajoutez un titre à votre offre pour publier ses photos.');
+      return;
+    }
+
     setIsSubmitting(true);
+
+    let servicePhotoUrls: string[] = [];
+    try {
+      if (initialServiceName.trim()) {
+        servicePhotoUrls = await uploadBusinessPhotos(initialServicePhotos.map(photo => photo.file), `first-offer-${Date.now()}`);
+      }
+    } catch (error) {
+      setIsSubmitting(false);
+      setErrorMsg(error instanceof Error ? error.message : 'Les photos n’ont pas pu être envoyées. Vérifiez le stockage Supabase.');
+      return;
+    }
 
     const result = registerNewEnterprise({
       name: name.trim(),
@@ -165,7 +136,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
       description: description.trim() || `Établissement ${name} au service des clients à ${city}.`,
       businessHours,
       planTier: selectedPlan,
-      badgeMetal: selectedPlan === 'plan_10000' ? 'OR' : selectedPlan === 'plan_5000' ? 'ARGENT' : 'BRONZE',
+      badgeMetal: selectedPlan === 'free' ? undefined : selectedPlan === 'plan_10000' ? 'OR' : selectedPlan === 'plan_5000' ? 'ARGENT' : 'BRONZE',
       services: initialServiceName.trim() ? [
         {
           id: `srv-${Date.now()}-init`,
@@ -175,7 +146,8 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
           priceXAF: parseInt(initialServicePrice) || 15000,
           durationMinutes: 60,
           category,
-          images: [initialServiceImage]
+          images: servicePhotoUrls.length ? servicePhotoUrls : undefined,
+          featuredImage: servicePhotoUrls[0]
         }
       ] : undefined
     });
@@ -183,10 +155,12 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
     setIsSubmitting(false);
 
     if (!result.success) {
+      await deleteBusinessPhotos(servicePhotoUrls);
       setErrorMsg(result.error || 'Erreur lors de l\'enregistrement de votre entreprise.');
       return;
     }
 
+    initialServicePhotos.forEach(photo => URL.revokeObjectURL(photo.preview));
     setStep(3);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -250,7 +224,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
         {/* STEP 1: CHOIX DE L'ABONNEMENT */}
         {step === 1 && (
           <div className="space-y-8 animate-in fade-in duration-300">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {plans.map((p) => {
                 const IconComponent = p.icon;
                 const isSelected = selectedPlan === p.id;
@@ -258,8 +232,7 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
                 return (
                   <div
                     key={p.id}
-                    onClick={() => setSelectedPlan(p.id as any)}
-                    className={`rounded-3xl p-6 sm:p-7 border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
+                    className={`rounded-3xl p-6 sm:p-7 border-2 transition-all relative flex flex-col justify-between ${
                       isSelected 
                         ? 'border-[#005C3E] shadow-xl bg-white scale-102 ring-4 ring-emerald-500/10' 
                         : 'border-slate-200 bg-white/80 hover:border-slate-300 hover:shadow-md'
@@ -274,11 +247,13 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                          p.tier === 'OR' ? 'bg-amber-100 text-amber-800' : p.tier === 'ARGENT' ? 'bg-slate-100 text-slate-800' : 'bg-amber-50 text-amber-900'
+                          p.tier === 'OR' ? 'bg-amber-100 text-amber-800' : p.tier === 'ARGENT' ? 'bg-slate-100 text-slate-800' : p.tier === 'free' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-900'
                         }`}>
                           <IconComponent className="w-6 h-6" />
                         </div>
-                        <MetalBadge tier={p.tier as any} size="sm" />
+                        {p.tier === 'free'
+                          ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">Découverte</span>
+                          : <MetalBadge tier={p.tier} size="sm" />}
                       </div>
 
                       <h3 className="text-lg font-black text-slate-900">{p.name}</h3>
@@ -301,19 +276,16 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
                     <div className="pt-6 mt-6 border-t border-slate-100">
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedPlan(p.id as any);
-                          handleProceedToForm();
-                        }}
-                        className={`w-full py-3 px-4 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                        onClick={() => setSelectedPlan(p.id)}
+                        aria-pressed={isSelected}
+                        className={`w-full py-3 px-4 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005C3E] ${
                           isSelected 
                             ? 'bg-[#005C3E] text-white shadow-md hover:bg-[#086F4B]' 
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
                         }`}
                       >
-                        <span>Choisir cette formule</span>
-                        <ArrowRight className="w-4 h-4" />
+                        <span>{isSelected ? 'Formule sélectionnée' : 'Choisir cette formule'}</span>
+                        {isSelected && <CheckCircle2 className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
@@ -552,6 +524,36 @@ export const DevenirVendeurPage: React.FC<DevenirVendeurPageProps> = ({
                       className="w-full mt-1 p-2 bg-white rounded-xl border border-slate-200 text-xs"
                     />
                   </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700">Photos de l’offre <span className="font-normal text-slate-500">({initialServicePhotos.length}/5)</span></label>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={(event) => {
+                      const files = Array.from(event.target.files || []);
+                      event.currentTarget.value = '';
+                      const accepted = files.filter(file => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024);
+                      const remaining = Math.max(0, 5 - initialServicePhotos.length);
+                      if (accepted.length !== files.length || accepted.length > remaining) {
+                        setErrorMsg('Ajoutez au maximum 5 photos JPG, PNG ou WebP (5 Mo chacune).');
+                      } else {
+                        setErrorMsg(null);
+                      }
+                      setInitialServicePhotos(previous => [...previous, ...accepted.slice(0, remaining).map(file => ({ file, preview: URL.createObjectURL(file) }))]);
+                    }}
+                    className="w-full mt-1 p-2 bg-white rounded-xl border border-slate-200 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-[#155b40]"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">Facultatif — jusqu’à 5 photos, 5 Mo chacune.</p>
+                  {initialServicePhotos.length > 0 && <div className="mt-2 grid grid-cols-5 gap-2">
+                    {initialServicePhotos.map((photo, index) => (
+                      <div key={`${photo.file.name}-${index}`} className="relative aspect-square overflow-hidden rounded-lg">
+                        <img src={photo.preview} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
+                        <button type="button" onClick={() => { URL.revokeObjectURL(photo.preview); setInitialServicePhotos(previous => previous.filter((_, photoIndex) => photoIndex !== index)); }} className="absolute inset-x-1 bottom-1 rounded bg-black/70 py-1 text-[9px] font-semibold text-white">Retirer</button>
+                      </div>
+                    ))}
+                  </div>}
                 </div>
               </div>
             </div>

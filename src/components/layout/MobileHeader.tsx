@@ -8,7 +8,7 @@ import {
 import { UserRole } from '../../types';
 
 interface MobileHeaderProps {
-  onOpenAuth: () => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenSearchFilterSheet?: () => void;
 }
 
@@ -24,12 +24,10 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
     setSelectedNeighborhood,
     verifiedOnly,
     setVerifiedOnly,
-    setActiveView,
-    professionals
+    setActiveView
   } = useApp();
 
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
 
   const activeRole: UserRole = currentUser?.role || 'VISITOR';
 
@@ -65,34 +63,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-white/98 backdrop-blur-md border-b border-slate-200 shadow-2xs md:hidden">
-        {/* Top bar: Mandatory Active Role Badge & Switcher */}
-        <div className="bg-[#03442E] text-slate-100 px-3.5 py-1.5 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#E5A910] animate-pulse shrink-0"></span>
-            <span className="font-semibold text-emerald-300 text-[11px] truncate">
-              PAGE 237 • Cameroun
-            </span>
-          </div>
-
-          {/* Rôle Actif: simple non-clickable span (no dropdown) */}
-          <span 
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-white font-bold text-[11px] cursor-default select-none"
-            title="Rôle Actif actuel sur la plateforme"
-          >
-            <span className="text-emerald-200 font-normal">Rôle Actif:</span>
-            <span className="text-[#E5A910]">
-              {!currentUser 
-                ? 'Visiteur' 
-                : currentUser.email === 'brunospencer77@gmail.com' 
-                ? 'Super Admin' 
-                : (professionals.some(p => p.userId === currentUser.id) || currentUser.role === 'ADMIN' || currentUser.role === 'PROFESSIONAL')
-                ? 'Administrateur'
-                : 'Client'}
-            </span>
-          </span>
-        </div>
-
+      <header className="sticky top-0 z-30 border-b border-[#e9e9e2] bg-[#fbfaf7]/95 backdrop-blur-md md:hidden">
         {/* Brand row with Logo */}
         <div className="px-3.5 pt-2.5 pb-2 flex items-center justify-between">
           <button
@@ -107,7 +78,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
           {activeRole === 'VISITOR' ? (
             <button
               type="button"
-              onClick={onOpenAuth}
+              onClick={() => onOpenAuth()}
               className="px-3 py-1.5 rounded-full bg-[#005C3E] text-white text-xs font-bold hover:bg-[#004730] transition-colors shadow-xs flex items-center gap-1"
             >
               <User className="w-3.5 h-3.5" />
@@ -126,7 +97,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
         <div className="px-3 pb-2.5 flex items-center gap-2">
           <div className="flex-1 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
+          <input
               type="text"
               value={searchQuery}
               onChange={(e) => {
@@ -136,8 +107,8 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
                   setActiveView('explore');
                 }
               }}
-              placeholder="Que cherchez-vous ? (Téléphone, Voiture...)"
-              className="w-full h-11 pl-10 pr-8 bg-slate-100 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#005C3E] rounded-full text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all shadow-inner"
+              placeholder="Boutique, produit ou service…"
+              className="w-full h-11 pl-10 pr-8 rounded-xl border border-[#e3e6df] bg-white text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#28694f] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -276,7 +247,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ onOpenAuth }) => {
                     Vendeurs Vérifiés uniquement
                   </h4>
                   <p className="text-[11px] text-blue-800">
-                    Entreprises avec CNI validée et agrément officiel
+                    Entreprises avec identité validée et agrément officiel
                   </p>
                 </div>
               </div>

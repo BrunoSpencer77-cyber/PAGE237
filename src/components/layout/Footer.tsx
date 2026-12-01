@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { Logo } from '../common/Logo';
-import { MapPin, Phone, Mail, ShieldCheck, HeartHandshake, CheckCircle } from 'lucide-react';
+import { MapPin, Phone, Mail, HeartHandshake } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const { setActiveView, setSelectedCity } = useApp();
@@ -25,15 +25,15 @@ export const Footer: React.FC = () => {
             <div className="flex flex-col gap-2 pt-2 text-xs text-emerald-300/90 font-medium">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#E5A910]" />
-                <span>Bureaux : Douala (Akwa) & Yaoundé (Bastos), Cameroun</span>
+                <span>Plateforme au service des particuliers et professionnels du Cameroun</span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#E5A910]" />
-                <span>Assistance directe : +237 6 98 39 35 07 (WhatsApp & Appel)</span>
+                <a href="tel:+237698393507" className="hover:text-white transition-colors">Assistance : +237 698 39 35 07</a>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[#E5A910]" />
-                <span>contact@page237.cm</span>
+                <a href="mailto:page237cm@gmail.com" className="hover:text-white transition-colors">page237cm@gmail.com</a>
               </div>
             </div>
           </div>
@@ -105,7 +105,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <button onClick={() => setActiveView('how-it-works')} className="hover:text-white transition-colors">
-                  Paiements Mobile Money (MTN & Orange)
+                  Fonctionnement des paiements
                 </button>
               </li>
             </ul>
@@ -129,12 +129,25 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <button onClick={() => setActiveView('terms')} className="hover:text-white transition-colors">
-                  Conditions d'utilisation (CGU)
+                  Conditions d’utilisation (CGU)
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setActiveView('sales-terms')} className="hover:text-white transition-colors">
+                  Conditions de vente (CGV)
                 </button>
               </li>
               <li>
                 <button onClick={() => setActiveView('privacy')} className="hover:text-white transition-colors">
                   Politique de confidentialité
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setActiveView('cookies')} className="hover:text-white transition-colors">
+                  Politique Cookies
+                </button>
+                <button onClick={() => window.dispatchEvent(new Event('page237:manage-cookies'))} className="hover:text-white transition-colors">
+                  Gérer mes choix
                 </button>
               </li>
               <li>
@@ -157,10 +170,6 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4 text-[11px] text-slate-400">
-            <span className="flex items-center gap-1 text-emerald-400">
-              <ShieldCheck className="w-3.5 h-3.5" /> Sécurisé par Firebase & Python Engine
-            </span>
-            <span>•</span>
             <span className="flex items-center gap-1 text-[#E5A910]">
               <HeartHandshake className="w-3.5 h-3.5" /> Fait pour l'économie locale camerounaise
             </span>

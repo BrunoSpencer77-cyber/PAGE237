@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "project": {
+    "name": "page237",
+    "productType": "Local services and business directory for Cameroon",
+    "stack": [
+      "react",
+      "tailwind-v4",
+      "vite"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/index.css"
+    ],
+    "components": [],
+    "assets": [
+      "public/assets"
+    ],
+    "instructions": []
+  },
+  "design": {
+    "colorMode": "light",
+    "colors": {
+      "canvas": "#FBFAF7",
+      "surface": "#FFFFFF",
+      "ink": "#1C2922",
+      "brand": "#155B40",
+      "accent": "#E0B949"
+    },
+    "typography": {
+      "interface": "Instrument Sans",
+      "display": "Newsreader",
+      "displayWeight": "400-600"
+    },
+    "spacing": {
+      "density": "comfortable",
+      "base": "4px"
+    },
+    "radius": {
+      "controls": "12px",
+      "cards": "20px"
+    },
+    "shadows": {
+      "default": "subtle, low contrast"
+    },
+    "motion": {
+      "style": "short, restrained transitions",
+      "reducedMotion": "respect user preference"
+    },
+    "density": "comfortable"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [
+      "Preserve PAGE_237 forest green and restrained gold branding.",
+      "Keep search, city selection, account and publishing actions easy to reach on mobile.",
+      "Use accessible controls and honor reduced-motion preferences."
+    ],
+    "avoid": [
+      "Avoid stacked promotional pills, exaggerated bold text and oversized shadows.",
+      "Avoid decorative gradients and perpetual motion without a product purpose.",
+      "Do not expose implementation tools or unverified claims in customer-facing copy."
+    ]
+  },
+  "decisions": [
+    "Use Newsreader for editorial headings and Instrument Sans for interface text.",
+    "Use warm off-white surfaces, dark forest green actions and gold only as a small accent.",
+    "Present the homepage as a calm local directory with a searchable offer and a real location image.",
+    "Show a brief PAGE_237 logo intro on full entry, then keep motion subtle throughout the app."
+  ],
+  "evidence": [
+    {
+      "fact": "design.tokens",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:tailwind-v4",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    }
+  ],
+  "generatedAt": "2026-11-30T09:38:18.206Z"
+}

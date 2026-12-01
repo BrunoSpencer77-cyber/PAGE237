@@ -178,7 +178,7 @@ export const INITIAL_PROFESSIONALS: Professional[] = [
     businessHours: 'Lun - Dim : 24h/24 (Réception & Conciergerie)',
     phoneClicksCount: 168,
     whatsappClicksCount: 94,
-    // Anti-fraud CNI verification (2 500 FCFA)
+    // Anti-fraud vérification d’identité (2 500 FCFA)
     cniFullName: 'Nguemo Jean-Paul',
     cniBirthDate: '1980-03-15',
     cniNumber: '110928374',
@@ -388,7 +388,7 @@ export const INITIAL_PROFESSIONALS: Professional[] = [
     businessHours: 'Mar - Dim : 11h30 - 23h00',
     phoneClicksCount: 124,
     whatsappClicksCount: 68,
-    // Anti-fraud CNI verification (2 500 FCFA)
+    // Anti-fraud vérification d’identité (2 500 FCFA)
     cniFullName: 'Mballa Atangana Marie',
     cniBirthDate: '1984-11-09',
     cniNumber: '112093841',
@@ -471,7 +471,7 @@ export const INITIAL_PROFESSIONALS: Professional[] = [
     email: 'garage.tamdja@yahoo.fr',
     logoUrl: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=300&h=300&fit=crop&q=80',
     coverUrl: 'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=1200&h=400&fit=crop&q=80',
-    verificationStatus: 'UNDER_REVIEW', // En attente de validation CNI par le super admin
+    verificationStatus: 'UNDER_REVIEW', // En attente de validation document d'identité par le super admin
     isVerified: false,
     rating: 4.5,
     reviewCount: 15,
@@ -479,7 +479,7 @@ export const INITIAL_PROFESSIONALS: Professional[] = [
     businessHours: 'Lun - Sam : 07h30 - 18h30',
     phoneClicksCount: 52,
     whatsappClicksCount: 23,
-    // Anti-fraud CNI verification submission awaiting Super Admin approval
+    // Anti-fraud vérification d’identité submission awaiting Super Admin approval
     cniFullName: 'Tchinda Kamga Sylvestre',
     cniBirthDate: '1985-08-22',
     cniNumber: '118273645',
@@ -700,7 +700,7 @@ export const INITIAL_PROFESSIONALS: Professional[] = [
   }
 ];
 
-// Fee required for official CNI anti-fraud verification (+237)
+// Fee required for official document d'identité anti-fraud verification (+237)
 export const CNI_VERIFICATION_FEE_XAF = 2500;
 
 // The official subscription plans mandated by user specifications
@@ -937,8 +937,8 @@ export const INITIAL_BROADCASTS: import('../types').BroadcastMessage[] = [
     id: 'bcast-1',
     senderId: 'usr-super-1',
     senderName: 'Bruno Spencer (Super Admin)',
-    title: 'Mise à niveau officielle PAGE_237 : Vérification CNI anti-fraude & Vidéos vendeurs',
-    content: 'Chers utilisateurs et professionnels de PAGE_237, nous avons déployé le nouveau système anti-fraude avec contrôle CNI recto/verso + selfie (2 500 FCFA) et l\'intégration des vidéos de présentation authentifiées de 30s à 90s. Profitez également des forfaits prioritaires à 10 000 FCFA, 5 000 FCFA et 3 000 FCFA.',
+    title: 'Mise à niveau officielle PAGE_237 : Vérification d’identité anti-fraude & Vidéos vendeurs',
+    content: 'Chers utilisateurs et professionnels de PAGE_237, nous avons déployé le nouveau système anti-fraude avec contrôle documents recto/verso + selfie (2 500 FCFA) et l\'intégration des vidéos de présentation authentifiées de 30s à 90s. Profitez également des forfaits prioritaires à 10 000 FCFA, 5 000 FCFA et 3 000 FCFA.',
     targetRole: 'ALL',
     type: 'ANNOUNCEMENT',
     createdAt: new Date(Date.now() - 2 * 3600000).toISOString()
@@ -1441,7 +1441,7 @@ export const INITIAL_WEEKLY_FEEDBACKS: WeeklyPlatformFeedback[] = [
     satisfactionScore: 'EXCELLENT',
     aspectsLiked: ['Vendeurs vérifiés', 'Rapidité'],
     improvementsWanted: ['Vidéos & Reels'],
-    comment: 'L\'affichage des CNI cryptées et le badge Vérifié inspirent vraiment confiance contre les arnaques au Cameroun. Bravo au développeur !',
+    comment: 'L\'affichage des documents d’identité chiffrés et le badge Vérifié inspirent vraiment confiance contre les arnaques au Cameroun. Bravo au développeur !',
     createdAt: '2025-02-25T11:45:00Z'
   },
   {

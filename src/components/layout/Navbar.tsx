@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp, DEMO_USERS } from '../../context/AppContext';
+import { useApp } from '../../context/AppContext';
 import { Logo } from '../common/Logo';
 import { UserRole } from '../../types';
 import { 
@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 
 interface NavbarProps {
-  onOpenAuth: () => void;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenMessages: () => void;
 }
 
@@ -62,47 +62,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onOpenMessages }) =>
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      {/* Top Banner: Country indicator & Fast Role Testing Switcher */}
-      <div className="bg-[#03442E] text-slate-200 text-xs px-4 py-1.5 flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
-            <span className="w-2 h-2 rounded-full bg-[#E5A910] animate-pulse"></span>
-            Cameroun (+237) — Répertoire Officiel des Entreprises Locales
-          </span>
-        </div>
-
-        {/* Role Actif: simple non-clickable span (no dropdown) */}
-        <span 
-          className="inline-flex items-center gap-1.5 bg-black/30 px-3 py-1 rounded-full text-white border border-[#E5A910]/40 text-xs font-bold cursor-default select-none shadow-xs"
-          title="Rôle Actif actuel sur la plateforme"
-        >
-          <span className="text-emerald-200 text-[11px] font-normal">Rôle Actif:</span>
-          <span className="font-extrabold text-[#E5A910]">
-            {!currentUser 
-              ? 'Visiteur' 
-              : currentUser.email === 'brunospencer77@gmail.com' 
-              ? 'Super Admin' 
-              : (professionals.some(p => p.userId === currentUser.id) || currentUser.role === 'ADMIN' || currentUser.role === 'PROFESSIONAL')
-              ? 'Administrateur'
-              : 'Client'}
-          </span>
-        </span>
-      </div>
-
+    <header className="sticky top-0 z-40 border-b border-[#e9e9e2] bg-[#fbfaf7]/95 backdrop-blur-md">
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
         {/* Left Side: Brand Logo and Navigation with clear, spacious separation */}
         <div className="flex items-center">
-          <div onClick={() => navigateTo('home')} className="cursor-pointer mr-10 lg:mr-16 shrink-0 transition-transform hover:scale-102">
+          <div onClick={() => navigateTo('home')} className="cursor-pointer mr-8 shrink-0 transition-opacity hover:opacity-80">
             <Logo size="md" />
           </div>
 
           {/* Subtle vertical divider between logo and navigation */}
-          <div className="hidden md:block h-7 w-px bg-slate-200/90 mr-10 lg:mr-12" />
+          <div className="hidden md:block h-7 w-px bg-slate-200/90 mr-8" />
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-700">
+          <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-slate-700">
             <button 
               onClick={() => navigateTo('home')}
               className={`hover:text-[#005C3E] transition-colors ${activeView === 'home' ? 'text-[#005C3E] font-bold border-b-2 border-[#005C3E] pb-1' : ''}`}
@@ -267,13 +240,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onOpenMessages }) =>
 
           {/* Business Registration CTA */}
           <button
-            onClick={() => {
-              if (!currentUser || currentUser.role === 'VISITOR') {
-                onOpenAuth();
-                return;
-              }
-              navigateTo('devenir-vendeur');
-            }}
+            onClick={() => navigateTo('devenir-vendeur')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-bold border border-[#005C3E] text-[#005C3E] hover:bg-[#005C3E] hover:text-white transition-all shadow-xs cursor-pointer"
           >
             <Building2 className="w-4 h-4" />
@@ -342,11 +309,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onOpenMessages }) =>
           ) : (
             /* Visitor login button */
             <button
-              onClick={onOpenAuth}
+              onClick={() => onOpenAuth()}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-[#005C3E] text-white hover:bg-[#086F4B] shadow-sm transition-colors"
             >
               <UserIcon className="w-4 h-4" />
-              Se connecter
+              Connexion
             </button>
           )}
         </div>
@@ -400,7 +367,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onOpenMessages }) =>
               onClick={() => navigateTo('map')}
               className={`p-2.5 rounded-lg text-left text-sm font-medium ${activeView === 'map' ? 'bg-[#005C3E]/10 text-[#005C3E] font-bold' : 'text-slate-700'}`}
             >
-              📍 Carte Interactive
+              Carte interactive
             </button>
           </div>
 
@@ -439,8 +406,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth, onOpenMessages }) =>
               </button>
               <button
                 onClick={() => {
-                  switchRole('PROFESSIONAL');
-                  navigateTo('pro-dashboard');
+                  setMobileMenuOpen(false);
+                  onOpenAuth('register');
                 }}
                 className="w-full py-2.5 rounded-lg text-sm font-medium border border-[#005C3E] text-[#005C3E] text-center"
               >

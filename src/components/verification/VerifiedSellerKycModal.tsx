@@ -23,7 +23,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
 
   // 5 Steps Flow
   // 1: Overview
-  // 2: CNI Scan Recto & Verso
+  // 2: document d'identité Scan Recto & Verso
   // 3: Live Selfie Liveness Detection
   // 4: Biometric Analysis (Smile Identity / Didit simulation)
   // 5: Fee Payment (2 500 FCFA) & Final Activation
@@ -168,7 +168,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-blue-100 mt-0.5">
-                Certification de conformité d'identité par CNI & Biométrie Cameroun
+                Vérification d’identité et biométrie au Cameroun
               </p>
             </div>
           </div>
@@ -186,7 +186,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
           <div className="flex items-center justify-between max-w-lg mx-auto">
             {[
               { num: 1, label: 'Présentation' },
-              { num: 2, label: 'Scan CNI' },
+              { num: 2, label: 'Scan du document' },
               { num: 3, label: 'Selfie Live' },
               { num: 4, label: 'Vérification' },
               { num: 5, label: 'Paiement' }
@@ -231,7 +231,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                   Félicitations, vous êtes certifié !
                 </h4>
                 <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto mt-2 leading-relaxed">
-                  Votre identité a été authentifiée par scan CNI & reconnaissance biométrique faciale ({faceMatchScore || 95.8}%).
+                  Votre identité a été authentifiée par scan du document & reconnaissance biométrique faciale ({faceMatchScore || 95.8}%).
                 </p>
               </div>
 
@@ -288,7 +288,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                       Devenez Vendeur Vérifié sur PAGE_237
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                      Les clients au Cameroun privilégient à 85% les vendeurs dont l'identité est officiellement confirmée par CNI.
+                      Les clients recherchent des vendeurs dont l’identité est confirmée.
                     </p>
                   </div>
 
@@ -297,7 +297,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                       <div className="w-8 h-8 rounded-xl bg-blue-600 text-white mx-auto flex items-center justify-center font-black text-sm">
                         1
                       </div>
-                      <h5 className="font-bold text-xs text-slate-900">Scan CNI</h5>
+                      <h5 className="font-bold text-xs text-slate-900">Scan du document</h5>
                       <p className="text-[11px] text-slate-500 leading-tight">
                         Recto et verso de votre Carte Nationale d'Identité.
                       </p>
@@ -349,12 +349,12 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                 </div>
               )}
 
-              {/* ÉTAPE 2 : SCAN CNI RECTO ET VERSO */}
+              {/* ÉTAPE 2 : VÉRIFICATION RECTO ET VERSO */}
               {currentStep === 2 && (
                 <div className="space-y-5">
                   <div>
                     <h4 className="text-lg font-black text-slate-900">
-                      Étape 2 : Numérisation de la Carte Nationale d'Identité (CNI)
+                      Étape 2 : Numérisation de la pièce d'identité camerounaise
                     </h4>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Veuillez vous assurer que les 4 coins sont visibles et que les mentions sont parfaitement lisibles.
@@ -364,7 +364,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Nom complet figurant sur la CNI :
+                        Nom complet figurant sur la pièce d’identité :
                       </label>
                       <input
                         type="text"
@@ -377,7 +377,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Numéro de la CNI camerounaise :
+                        Numéro de la pièce d'identité camerounaise :
                       </label>
                       <input
                         type="text"
@@ -390,14 +390,14 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                    {/* CNI Recto */}
+                    {/* Document recto */}
                     <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50 text-center space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                        <span>1. CNI Recto (Photo & Nom)</span>
+                        <span>1. Document recto (Photo & Nom)</span>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                       </div>
                       <div className="relative h-32 rounded-xl overflow-hidden bg-slate-200 border border-slate-300">
-                        <img src={cniRectoUrl} alt="CNI Recto" className="w-full h-full object-cover" />
+                        <img src={cniRectoUrl} alt="Document recto" className="w-full h-full object-cover" />
                         <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-2 py-0.5 rounded font-mono">
                           RECTO CONFORME
                         </span>
@@ -412,14 +412,14 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                       </button>
                     </div>
 
-                    {/* CNI Verso */}
+                    {/* Document verso */}
                     <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50 text-center space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                        <span>2. CNI Verso (Puce & Signature)</span>
+                        <span>2. Document verso (Puce & Signature)</span>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                       </div>
                       <div className="relative h-32 rounded-xl overflow-hidden bg-slate-200 border border-slate-300">
-                        <img src={cniVersoUrl} alt="CNI Verso" className="w-full h-full object-cover" />
+                        <img src={cniVersoUrl} alt="Document verso" className="w-full h-full object-cover" />
                         <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-2 py-0.5 rounded font-mono">
                           VERSO CONFORME
                         </span>
@@ -485,22 +485,22 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                     <div className="mt-4 p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white">
                       {livenessStage === 'center' && (
                         <div className="text-xs font-bold text-amber-300 animate-pulse">
-                          👀 1/4 : Regardez droit dans l'objectif de la caméra
+                          <Eye className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />1/4 : Regardez droit dans l'objectif de la caméra
                         </div>
                       )}
                       {livenessStage === 'left' && (
                         <div className="text-xs font-bold text-emerald-300 animate-pulse">
-                          ⬅️ 2/4 : Tournez lentement la tête à GAUCHE
+                          <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />2/4 : Tournez lentement la tête à GAUCHE
                         </div>
                       )}
                       {livenessStage === 'right' && (
                         <div className="text-xs font-bold text-emerald-300 animate-pulse">
-                          ➡️ 3/4 : Tournez lentement la tête à DROITE
+                          <ArrowRight className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />3/4 : Tournez lentement la tête à DROITE
                         </div>
                       )}
                       {livenessStage === 'blink' && (
                         <div className="text-xs font-bold text-blue-300 animate-pulse">
-                          😉 4/4 : Clignez des yeux deux fois
+                          <Eye className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />4/4 : Clignez des yeux deux fois
                         </div>
                       )}
                       {livenessStage === 'done' && (
@@ -581,7 +581,7 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
 
                     <p className="text-xs text-slate-600 leading-relaxed">
                       {isVerifying 
-                        ? 'Comparaison faciale entre la CNI camerounaise et le selfie live via le moteur de reconnaissance Didit / Smile Identity Africa...'
+                        ? "Comparaison faciale entre la pièce d’identité camerounaise et le selfie live via le moteur de reconnaissance Didit / Smile Identity Africa..."
                         : verificationPassed
                         ? 'Le score de correspondance faciale dépasse les 90% réglementaires requis.'
                         : verificationError}
@@ -591,21 +591,21 @@ export const VerifiedSellerKycModal: React.FC<VerifiedSellerKycModalProps> = ({
                   {/* Verification Metrics Table */}
                   <div className="max-w-md mx-auto p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-semibold">1. Correspondance Nom Profil / CNI :</span>
+                      <span className="text-slate-600 font-semibold">1. Correspondance entre le nom du profil et celui du document :</span>
                       <span className="font-bold text-emerald-600 flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> 100% Conforme
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-semibold">2. Validité CNI (non expirée) :</span>
+                      <span className="text-slate-600 font-semibold">2. Validité du document :</span>
                       <span className="font-bold text-emerald-600 flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> Valide
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-semibold">3. Similarité faciale Visage Selfie vs CNI :</span>
+                      <span className="text-slate-600 font-semibold">3. Correspondance entre le selfie et la photo du document :</span>
                       <span className={`font-black flex items-center gap-1 ${
                         faceMatchScore >= 90 ? 'text-emerald-600' : 'text-rose-600'
                       }`}>

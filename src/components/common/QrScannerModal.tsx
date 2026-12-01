@@ -383,7 +383,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
             </div>
 
             <div className="p-3 bg-red-100 rounded-xl text-xs text-red-900 font-bold max-w-sm mx-auto">
-              🛑 Refusez la prestation ou exigez un nouveau paiement direct par Orange Money ou Mobile Money.
+              Refusez la prestation ou exigez un nouveau paiement direct par Orange Money ou Mobile Money.
             </div>
 
             <button

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CAMEROON_CITIES } from '../../data/initialData';
 import { Professional, ServiceItem } from '../../types';
@@ -7,6 +7,7 @@ import { CitySelectDropdown } from '../common/CitySelectDropdown';
 import { CategorySelectDropdown } from '../common/CategorySelectDropdown';
 import { CustomSelectDropdown, DropdownOption } from '../common/CustomSelectDropdown';
 import { MetalBadge } from '../common/MetalBadge';
+import { PhotoGallery, PhotoZoom } from '../common/PhotoGallery';
 import { 
   Search, MapPin, Filter, ShieldCheck, Star, Phone, 
   MessageSquare, SlidersHorizontal, RotateCcw, Heart,
@@ -14,12 +15,15 @@ import {
   Video, Play, X, Layers, Bed, Utensils, Award, Clock
 } from 'lucide-react';
 
+const normalizeSearchText = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 interface ExploreViewProps {
   onSelectPro: (proId: string) => void;
   onOpenBookingModal: (pro: Professional, service?: ServiceItem) => void;
+  onOpenChat: (pro: Professional) => void;
 }
 
-export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBookingModal }) => {
+export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBookingModal, onOpenChat }) => {
   const {
     professionals, categories, searchQuery, setSearchQuery,
     selectedCity, setSelectedCity, selectedCategory, setSelectedCategory,
@@ -39,6 +43,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
   
   // Video Player Modal State
   const [activeVideoPro, setActiveVideoPro] = useState<Professional | null>(null);
+  const autoSwitchedSearch = useRef('');
 
   // Available neighborhoods for current selected city
   const currentCityData = CAMEROON_CITIES.find(c => c.name === selectedCity);
@@ -76,6 +81,33 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
 
     return () => { cancel = true; };
   }, [searchQuery, selectedCity, selectedCategory, selectedNeighborhood, verifiedOnly, sortBy, professionals]);
+
+  useEffect(() => {
+    const query = normalizeSearchText(searchQuery);
+    if (!query) {
+      autoSwitchedSearch.current = '';
+      return;
+    }
+    if (autoSwitchedSearch.current === query) return;
+    const terms = query.split(' ').filter(Boolean);
+    const matchesShopName = filteredPros.some(pro => {
+      const name = normalizeSearchText(pro.name);
+      return name.includes(query) || (terms.length > 1 && terms.every(term => name.includes(term)));
+    });
+    if (matchesShopName) {
+      setActiveExploreTab('pros');
+      autoSwitchedSearch.current = query;
+      return;
+    }
+    const matchesOfferName = filteredPros.some(pro => (pro.services || []).some(service => {
+      const title = normalizeSearchText(service.title);
+      return title.includes(query) || (terms.length > 1 && terms.every(term => title.includes(term)));
+    }));
+    if (matchesOfferName) {
+      setActiveExploreTab('offers');
+      autoSwitchedSearch.current = query;
+    }
+  }, [searchQuery, filteredPros]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -195,7 +227,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
-                placeholder="Hôtel, restaurant, plat, chambre, service..."
+                placeholder="Nom d’une boutique, produit ou service…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -234,8 +266,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                 options={[
                   { 
                     value: 'relevance', 
-                    label: 'Trier : Priorité & Abonnement', 
-                    subLabel: 'Élite (10 000) > Pro (5 000) > Standard (3 000 FCFA)', 
+                    label: 'Trier : Pertinence',
+                    subLabel: 'Les noms et offres qui correspondent d’abord',
                     badge: 'Recommandé', 
                     badgeColor: 'bg-emerald-100 text-[#005C3E]' 
                   },
@@ -268,7 +300,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                 />
                 <span className="flex items-center gap-1 text-emerald-800">
                   <ShieldCheck className="w-4 h-4 text-[#005C3E]" />
-                  Badge CNI vérifié uniquement (+237)
+                  Vendeurs vérifiés uniquement
                 </span>
               </label>
 
@@ -367,12 +399,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                     <div>
                       {/* Cover & Badges */}
                       <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                        <img 
-                          src={pro.coverUrl || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&fit=crop&q=80'} 
-                          alt={pro.name} 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        <PhotoZoom
+                          src={pro.coverUrl || '/media-placeholder.svg'}
+                          alt={`Photo de couverture de ${pro.name}`}
+                          className="absolute inset-0 h-full w-full"
+                          imageClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20"></div>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20"></div>
 
                         {/* Category badge */}
                         <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-800 shadow-sm">
@@ -399,11 +432,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                           className="absolute -bottom-4 left-4 w-12 h-12 rounded-xl bg-white p-1 shadow-md border border-slate-100 overflow-hidden cursor-pointer hover:scale-105 transition-transform"
                           title={`Voir la vitrine complète de ${pro.name}`}
                         >
-                          <img 
-                            src={pro.logoUrl || pro.coverUrl} 
-                            alt={pro.name} 
-                            className="w-full h-full object-cover rounded-lg"
-                          />
+                          <PhotoZoom src={pro.logoUrl || pro.coverUrl || '/media-placeholder.svg'} alt={`Photo de profil de ${pro.name}`} className="h-full w-full rounded-lg" imageClassName="h-full w-full rounded-lg object-cover" />
                         </div>
                       </div>
 
@@ -472,10 +501,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                       </div>
                     </div>
 
-                    <div className="p-4 pt-0 grid grid-cols-2 gap-2">
+                    <div className="p-4 pt-0 grid grid-cols-3 gap-2">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onOpenChat(pro); }}
+                        className="py-2 px-2 rounded-lg text-xs font-bold text-white bg-[#155b40] hover:bg-[#104b34] transition-colors flex items-center justify-center gap-1"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        Message
+                      </button>
                       <button
                         onClick={(e) => handleWhatsAppClick(e, pro)}
-                        className="py-2 px-3 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5"
+                        className="py-2 px-2 rounded-lg text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                         WhatsApp
@@ -485,7 +521,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                           e.stopPropagation();
                           onOpenBookingModal(pro);
                         }}
-                        className="py-2 px-3 rounded-lg text-xs font-bold text-white bg-[#005C3E] hover:bg-[#086F4B] transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                        className="py-2 px-2 rounded-lg text-xs font-semibold text-[#155b40] bg-[#eff5ef] hover:bg-[#e5efe6] transition-colors flex items-center justify-center gap-1 shadow-sm"
                       >
                         Réserver
                       </button>
@@ -512,11 +548,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                       className="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 relative cursor-pointer hover:scale-105 transition-transform"
                       title={`Voir la vitrine complète de ${pro.name}`}
                     >
-                      <img 
-                        src={pro.logoUrl || pro.coverUrl} 
-                        alt={pro.name} 
-                        className="w-full h-full object-cover"
-                      />
+                      <PhotoZoom src={pro.logoUrl || pro.coverUrl || '/media-placeholder.svg'} alt={`Photo de profil de ${pro.name}`} className="h-full w-full" imageClassName="h-full w-full object-cover" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -570,8 +602,15 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
 
                   <div className="flex items-center gap-2 w-full md:w-auto self-end md:self-center shrink-0">
                     <button
+                      onClick={(e) => { e.stopPropagation(); onOpenChat(pro); }}
+                      className="flex-1 md:flex-initial py-2 px-3 rounded-xl text-xs font-bold text-white bg-[#155b40] hover:bg-[#104b34] transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Message
+                    </button>
+                    <button
                       onClick={(e) => handleWhatsAppClick(e, pro)}
-                      className="flex-1 md:flex-initial py-2 px-3.5 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5"
+                      className="flex-1 md:flex-initial py-2 px-3 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                       WhatsApp
@@ -611,7 +650,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
               {allFilteredOffers.map((offer) => {
-                const photos = offer.images && offer.images.length > 0 ? offer.images : [offer.featuredImage || offer.pro.coverUrl];
+                const photos = (offer.images && offer.images.length > 0 ? offer.images : [offer.featuredImage || offer.pro.coverUrl || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80']).slice(0, 5);
                 const isOfferLiked = isPostFavorite(offer.id);
 
                 return (
@@ -622,7 +661,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                   >
                     <div>
                       {/* MULTI-PHOTO BLOCK: Photo 1 (Chambre/Plat) + Photo 2 (Douche/Accompagnement) in a single block */}
-                      <div className="relative grid grid-cols-2 gap-1.5 p-2 bg-slate-100">
+                      <div className="relative p-2 bg-slate-100">
                         {/* Independent Post Like Button */}
                         <button
                           type="button"
@@ -636,23 +675,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                           <Heart className={`w-4 h-4 transition-colors ${isOfferLiked ? 'fill-red-500 text-red-500' : 'text-slate-700'}`} />
                         </button>
 
-                        {photos.slice(0, 2).map((imgUrl, idx) => (
-                          <div key={idx} className="relative h-44 rounded-2xl overflow-hidden bg-slate-200 group/img">
-                            <img 
-                              src={imgUrl} 
-                              alt={`${offer.title} - Photo ${idx + 1}`} 
-                              className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                            <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-white px-2 py-0.5 rounded-md shadow-xs">
-                              {offer.pro.category.includes('Hôtel') 
-                                ? (idx === 0 ? '📷 Chambre' : '🚿 Douche & Salle d\'eau')
-                                : offer.pro.category.includes('Restaurant')
-                                ? (idx === 0 ? '🍲 Plat' : '🥗 Accompagnement')
-                                : `Photo ${idx + 1}`}
-                            </span>
-                          </div>
-                        ))}
+                        <PhotoGallery images={photos} alt={offer.title} className="h-44 w-full rounded-2xl" />
                       </div>
 
                       {/* Offer details & Pro info */}
@@ -687,7 +710,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                         >
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white shrink-0 border border-slate-200 group-hover/proline:scale-105 transition-transform">
-                              <img src={offer.pro.logoUrl || offer.pro.coverUrl} alt={offer.pro.name} className="w-full h-full object-cover" />
+                              <PhotoZoom src={offer.pro.logoUrl || offer.pro.coverUrl || '/media-placeholder.svg'} alt={`Photo de profil de ${offer.pro.name}`} className="h-full w-full" imageClassName="h-full w-full object-cover" />
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -726,7 +749,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                     </div>
 
                     {/* Action Bar */}
-                    <div className="p-4 pt-0 border-t border-slate-100 grid grid-cols-3 gap-2">
+                    <div className="p-4 pt-0 border-t border-slate-100 grid grid-cols-4 gap-2">
                       <button
                         type="button"
                         onClick={() => openLocationModal(offer.pro, offer.title)}
@@ -737,8 +760,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
                       </button>
 
                       <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onOpenChat(offer.pro); }}
+                        className="py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-[#155b40] hover:bg-[#104b34] transition-colors flex items-center justify-center gap-1"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Message</span>
+                      </button>
+
+                      <button
                         onClick={(e) => handleWhatsAppClick(e, offer.pro)}
-                        className="py-2.5 px-2 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1"
+                        className="py-2.5 px-2 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                         <span>WhatsApp</span>
@@ -746,7 +778,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({ onSelectPro, onOpenBoo
 
                       <button
                         onClick={() => onOpenBookingModal(offer.pro, offer)}
-                        className="py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#005C3E] hover:bg-[#086F4B] transition-colors flex items-center justify-center gap-1 shadow-sm"
+                        className="py-2.5 px-2 rounded-xl text-xs font-semibold text-[#155b40] bg-[#eff5ef] hover:bg-[#e5efe6] transition-colors flex items-center justify-center gap-1 shadow-sm"
                       >
                         <span>Réserver</span>
                       </button>

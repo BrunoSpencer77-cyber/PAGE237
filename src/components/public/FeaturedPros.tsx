@@ -3,16 +3,18 @@ import { useApp } from '../../context/AppContext';
 import { Professional, ServiceItem } from '../../types';
 import { MetalBadge } from '../common/MetalBadge';
 import { 
-  Star, MapPin, ShieldCheck, MessageSquare, 
-  Heart, Sparkles, CheckCircle2, Compass, ArrowRight 
+  Star, MapPin, ShieldCheck, MessageSquare, MessageCircle,
+  Heart, CheckCircle2, Compass, ArrowRight
 } from 'lucide-react';
+import { PhotoGallery, PhotoZoom } from '../common/PhotoGallery';
 
 interface FeaturedProsProps {
   onSelectPro: (proId: string) => void;
   onOpenBookingModal: (pro: Professional, service?: ServiceItem) => void;
+  onOpenChat: (pro: Professional) => void;
 }
 
-export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenBookingModal }) => {
+export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenBookingModal, onOpenChat }) => {
   const { 
     professionals, favoritePostIds, togglePostFavorite, isPostFavorite, 
     logInteraction, setActiveView, openLocationModal 
@@ -50,19 +52,18 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
   );
 
   return (
-    <section className="py-16 bg-white">
+    <section className="bg-[#fbfaf7] py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E5A910]/15 text-[#B45309] text-xs font-bold mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-[#E5A910]" />
-              Propositions & Postes Récents
+            <div className="mb-2 text-xs font-semibold tracking-[0.12em] text-[#28694f] uppercase">
+              Les dernières offres
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Offres & Propositions à découvrir au Cameroun
+            <h2 className="font-display text-3xl leading-tight tracking-[-0.025em] text-[#17241d] sm:text-4xl">
+              De bonnes adresses à découvrir
             </h2>
-            <p className="text-slate-600 text-sm mt-1 max-w-2xl leading-relaxed">
-              Chaque proposition ou chambre d'hôtel dispose de son propre bloc distinct. Cliquez sur un bloc ou sur la photo de profil pour ouvrir la vitrine complète de l'entreprise et voir toutes ses offres bien organisées.
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#657168]">
+              Des services et offres publiés par les professionnels près de chez vous.
             </p>
           </div>
 
@@ -79,22 +80,18 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
         <div className="grid grid-cols-2 gap-2 sm:hidden mb-6">
           {postItems.slice(0, 8).map(({ service, pro }) => {
             const isFav = isPostFavorite(service.id);
-            const photo = service.images?.[0] || service.featuredImage || pro.coverUrl || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=600&fit=crop&q=80';
+            const photos = (service.images?.length ? service.images : [service.featuredImage || pro.coverUrl || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=600&fit=crop&q=80']).slice(0, 5);
 
             return (
               <div
                 key={`mobile-${pro.id}-${service.id}`}
                 onClick={() => onSelectPro(pro.id)}
-                className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between cursor-pointer active:scale-98"
+                className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#e5e7e1] bg-white transition-colors hover:border-[#bac8bd]"
               >
                 <div>
                   {/* Photo container 110px square-like */}
-                  <div className="relative h-28 w-full bg-slate-100 overflow-hidden">
-                    <img 
-                      src={photo} 
-                      alt={service.title} 
-                      className="w-full h-full object-cover" 
-                    />
+                  <div className="relative h-32 w-full overflow-hidden bg-[#eef0eb]">
+                    <PhotoGallery images={photos} alt={service.title} className="h-full w-full" />
                     <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
                       <button
                         type="button"
@@ -102,25 +99,25 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                           e.stopPropagation();
                           togglePostFavorite(service.id);
                         }}
-                        className="w-6 h-6 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center text-slate-500 shadow-xs"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-sm"
                       >
                         <Heart className={`w-3 h-3 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />
                       </button>
                     </div>
 
-                    <span className="absolute bottom-1.5 left-1.5 bg-[#005C3E] text-white px-1.5 py-0.5 rounded-md text-[10px] font-black shadow-xs">
+                    <span className="absolute bottom-2 left-2 rounded-md bg-[#155b40] px-2 py-1 text-[10px] font-semibold text-white">
                       {service.priceXAF.toLocaleString('fr-FR')} F
                     </span>
                   </div>
 
                   {/* Body */}
-                  <div className="p-2 space-y-1">
-                    <h4 className="font-extrabold text-[11px] text-slate-900 truncate leading-snug">
+                  <div className="space-y-1.5 p-2.5">
+                    <h4 className="truncate text-xs font-semibold leading-snug text-slate-900">
                       {service.title}
                     </h4>
 
                     {/* Pro line */}
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 truncate">
+                    <div className="flex items-center gap-1 truncate text-[11px] text-slate-500">
                       <span className="font-medium truncate text-slate-700">{pro.name}</span>
                       {pro.isVerified && (
                         <ShieldCheck className="w-3 h-3 text-blue-600 fill-blue-100 shrink-0" />
@@ -129,14 +126,22 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                   </div>
                 </div>
 
-                {/* Bottom WhatsApp CTA */}
-                <div className="p-2 pt-0">
+                {/* Message in the site first; WhatsApp remains secondary. */}
+                <div className="grid grid-cols-2 gap-1.5 px-2.5 pb-2.5">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onOpenChat(pro); }}
+                    className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#155b40] px-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#104b34]"
+                  >
+                    <MessageSquare className="w-3 h-3" />
+                    <span>Message</span>
+                  </button>
                   <button
                     type="button"
                     onClick={(e) => handleWhatsAppClick(e, pro, service)}
-                    className="w-full py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#005C3E] text-[10px] font-black flex items-center justify-center gap-1 border border-emerald-200/60"
+                    className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#dfe9e1] bg-[#f2f7f2] px-2 text-[11px] font-semibold text-[#205c40] transition-colors hover:bg-[#e8f1e9]"
                   >
-                    <MessageSquare className="w-3 h-3" />
+                    <MessageCircle className="w-3 h-3" />
                     <span>WhatsApp</span>
                   </button>
                 </div>
@@ -149,19 +154,19 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
         <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {postItems.slice(0, 9).map(({ service, pro }) => {
             const isFav = isPostFavorite(service.id);
-            const photos = service.images && service.images.length > 0 
+            const photos = (service.images && service.images.length > 0
               ? service.images 
-              : (service.featuredImage ? [service.featuredImage] : [pro.coverUrl || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80']);
+              : [service.featuredImage || pro.coverUrl || 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800&fit=crop&q=80']).slice(0, 5);
 
             return (
               <div
                 key={`${pro.id}-${service.id}`}
                 onClick={() => onSelectPro(pro.id)}
-                className="group bg-white rounded-3xl border border-slate-200/90 hover:border-[#005C3E] hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between"
+                className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[#e4e7e0] bg-white transition-[border-color,box-shadow] duration-200 hover:border-[#bdcbbf] hover:shadow-md"
               >
                 <div>
                   {/* Instagram-Style Post Header */}
-                  <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/50">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#eceee8] bg-[#fbfbf8] p-4">
                     <div 
                       onClick={(e) => {
                         e.stopPropagation();
@@ -170,12 +175,8 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                       className="flex items-center gap-3 cursor-pointer group/pro min-w-0"
                       title={`Cliquer pour ouvrir la page profil de ${pro.name}`}
                     >
-                      <div className="w-11 h-11 rounded-2xl bg-white p-0.5 shadow-sm border border-slate-200 overflow-hidden shrink-0 group-hover/pro:scale-105 group-hover/pro:border-[#005C3E] transition-all ring-2 ring-emerald-500/20">
-                        <img 
-                          src={pro.logoUrl || pro.coverUrl} 
-                          alt={pro.name} 
-                          className="w-full h-full object-cover rounded-xl"
-                        />
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#e5e8e1] bg-white">
+                        <PhotoZoom src={pro.logoUrl || pro.coverUrl || '/media-placeholder.svg'} alt={`Photo de profil de ${pro.name}`} className="h-full w-full" imageClassName="h-full w-full rounded-xl object-cover" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -183,7 +184,7 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                             {pro.name}
                           </h4>
                           {pro.isVerified && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full shrink-0 shadow-2xs" title="Vendeur Vérifié">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700" title="Vendeur Vérifié">
                               <ShieldCheck className="w-3 h-3 text-blue-600 fill-blue-100" />
                               <span>Vérifié</span>
                             </span>
@@ -215,35 +216,7 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
 
                   {/* Post Image: Multi-Photo Block */}
                   <div className="relative bg-slate-100 overflow-hidden">
-                    {photos.length > 1 ? (
-                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100">
-                        {photos.slice(0, 2).map((imgUrl, pIdx) => (
-                          <div key={pIdx} className="relative h-44 rounded-2xl overflow-hidden bg-slate-200">
-                            <img 
-                              src={imgUrl} 
-                              alt={`${service.title} - Vue ${pIdx + 1}`} 
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                            />
-                            <span className="absolute bottom-1.5 left-1.5 text-[9px] font-black uppercase tracking-wider bg-black/75 backdrop-blur-md text-white px-2 py-0.5 rounded-md">
-                              {pro.category.includes('Hôtel') 
-                                ? (pIdx === 0 ? '📷 Chambre' : '🚿 Douche & SDB') 
-                                : pro.category.includes('Restaurant') 
-                                ? (pIdx === 0 ? '🍲 Plat' : '🥗 Détail') 
-                                : `Photo ${pIdx + 1}`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="relative h-48 w-full bg-slate-200">
-                        <img 
-                          src={photos[0]} 
-                          alt={service.title} 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      </div>
-                    )}
-
+                    <PhotoGallery images={photos} alt={service.title} className="h-48 w-full" />
                     <div className="absolute top-3 right-3 flex items-center gap-1.5">
                       <span className="px-3 py-1 rounded-xl bg-[#005C3E] text-white font-black text-xs shadow-md">
                         {service.priceXAF.toLocaleString('fr-FR')} FCFA
@@ -296,13 +269,21 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                   </div>
                 </div>
 
-                <div className="p-4 pt-0 grid grid-cols-2 gap-2">
+                <div className="p-4 pt-0 grid grid-cols-3 gap-2">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onOpenChat(pro); }}
+                    className="py-2.5 px-2 rounded-xl text-xs font-bold text-white bg-[#155b40] hover:bg-[#104b34] transition-colors flex items-center justify-center gap-1.5"
+                    title="Discuter dans la messagerie PAGE237"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    Message
+                  </button>
                   <button
                     onClick={(e) => handleWhatsAppClick(e, pro, service)}
-                    className="py-2.5 px-3 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5"
-                    title="Envoyer un message WhatsApp direct concernant cette proposition"
+                    className="py-2.5 px-2 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1"
+                    title="Contacter sur WhatsApp"
                   >
-                    <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
                     WhatsApp
                   </button>
 
@@ -311,7 +292,7 @@ export const FeaturedPros: React.FC<FeaturedProsProps> = ({ onSelectPro, onOpenB
                       e.stopPropagation();
                       onOpenBookingModal(pro, service);
                     }}
-                    className="py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#005C3E] hover:bg-[#086F4B] transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                    className="py-2.5 px-2 rounded-xl text-xs font-semibold text-[#155b40] bg-[#eff5ef] hover:bg-[#e5efe6] transition-colors flex items-center justify-center gap-1 shadow-sm"
                   >
                     Réserver
                   </button>

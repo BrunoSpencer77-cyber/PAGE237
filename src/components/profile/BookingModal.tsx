@@ -352,7 +352,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({ pro, service, onClos
                   </div>
 
                   <p className="text-[10px] text-slate-500">
-                    💡 Un message USSD de débit ({paymentMode === 'ORANGE_MONEY' ? '#150#' : '*126#'}) vous sera adressé pour valider avec votre code PIN personnel.
+                    Un message USSD de débit ({paymentMode === 'ORANGE_MONEY' ? '#150#' : '*126#'}) vous sera adressé pour valider avec votre code PIN personnel.
                   </p>
                 </div>
               )}

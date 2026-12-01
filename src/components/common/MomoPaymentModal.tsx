@@ -175,7 +175,7 @@ export const MomoPaymentModal: React.FC<MomoPaymentModalProps> = ({
               {operatorDetected && (
                 <p className="text-[10px] text-emerald-700 mt-1 font-semibold flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-[#E5A910]" />
-                  Opérateur détecté par Python : {operatorDetected}
+                  Opérateur détecté : {operatorDetected}
                 </p>
               )}
             </div>

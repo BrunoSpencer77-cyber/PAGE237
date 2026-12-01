@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[character] || character));
+
 interface LocationMapModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -32,6 +36,7 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
+  const [mapTilesBlocked, setMapTilesBlocked] = useState(false);
 
   // Pro coordinates (fallback to Douala/Yaoundé if missing)
   const proLat = pro?.latitude || (pro?.city === 'Yaoundé' ? 3.8680 : pro?.city === 'Bafoussam' ? 5.4780 : 4.0511);
@@ -50,43 +55,46 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
     return parseFloat((R * c).toFixed(1));
   };
 
-  // Obtain user position via navigator.geolocation
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const uLat = position.coords.latitude;
-          const uLng = position.coords.longitude;
-          setUserLocation({ lat: uLat, lng: uLng });
-          const d = calculateDistance(uLat, uLng, proLat, proLng);
-          setDistanceKm(d);
-        },
-        (error) => {
-          console.warn('Geolocation access declined or error:', error.message);
-          // Default user location nearby (e.g. 3km away in the same city for demonstration)
-          const fallbackUserLat = proLat - 0.025;
-          const fallbackUserLng = proLng - 0.020;
-          setUserLocation({ lat: fallbackUserLat, lng: fallbackUserLng });
-          const d = calculateDistance(fallbackUserLat, fallbackUserLng, proLat, proLng);
-          setDistanceKm(d);
-          setGeoError('Position approximative');
-        },
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
+  const requestUserLocation = () => {
+    setGeoError(null);
+    if (!navigator.geolocation) {
+      setGeoError('La localisation n’est pas disponible dans ce navigateur.');
+      return;
     }
-  }, [isOpen, proLat, proLng]);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const location = { lat: position.coords.latitude, lng: position.coords.longitude };
+        setUserLocation(location);
+        setDistanceKm(calculateDistance(location.lat, location.lng, proLat, proLng));
+      },
+      error => {
+        setUserLocation(null);
+        setDistanceKm(null);
+        setGeoError(error.code === error.PERMISSION_DENIED
+          ? 'Autorisez la localisation dans les réglages du navigateur pour calculer la distance.'
+          : 'Votre position n’a pas pu être obtenue. Vous pouvez tout de même ouvrir l’itinéraire.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   useEffect(() => {
     if (!isOpen || !pro || !mapContainerRef.current) return;
 
-    const timer = setTimeout(() => {
+    let tileFallbackTimer: number | undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
       if (!mapContainerRef.current) return;
 
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
+      }
+
+      const mapModule = await import('../../services/mapBaseLayer').catch(() => null);
+      if (!mapModule || cancelled || !mapContainerRef.current) {
+        if (!cancelled) setMapTilesBlocked(true);
+        return;
       }
 
       // Initial center: midpoint if userLocation is known, or pro coordinates
@@ -97,12 +105,31 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
         center: [centerLat, centerLng],
         zoom: userLocation ? 13 : 15,
         zoomControl: true,
-        attributionControl: false
+        attributionControl: true
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-      }).addTo(map);
+      const basemap = mapModule.createPage237Basemap().addTo(map);
+      let basemapLoaded = false;
+      tileFallbackTimer = window.setTimeout(() => {
+        if (!basemapLoaded) setMapTilesBlocked(true);
+      }, 8000);
+      basemap.getMaplibreMap().once('load', () => {
+        basemapLoaded = true;
+        setMapTilesBlocked(false);
+        if (tileFallbackTimer !== undefined) {
+          window.clearTimeout(tileFallbackTimer);
+          tileFallbackTimer = undefined;
+        }
+      });
+      basemap.getMaplibreMap().on('error', event => {
+        if (!basemapLoaded && event.error && 'status' in event.error && Number(event.error.status) >= 400) {
+          setMapTilesBlocked(true);
+          if (tileFallbackTimer !== undefined) {
+            window.clearTimeout(tileFallbackTimer);
+            tileFallbackTimer = undefined;
+          }
+        }
+      });
 
       // 1. RED MARKER : Enterprise (Pro)
       const redPin = L.divIcon({
@@ -110,7 +137,7 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
         html: `
           <div style="position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
             <div style="background: #DC2626; color: white; border: 2.5px solid white; box-shadow: 0 4px 14px rgba(220,38,38,0.5); padding: 5px 10px; border-radius: 9999px; font-weight: 800; font-size: 11px; white-space: nowrap; display: flex; align-items: center; gap: 4px;">
-              <span>🔴 ${pro.name}</span>
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:4px;"></span>${escapeHtml(pro.name)}
             </div>
             <div style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #DC2626;"></div>
             <div style="position: absolute; bottom: -4px; width: 12px; height: 12px; background: rgba(220,38,38,0.4); border-radius: 50%; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
@@ -123,9 +150,9 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
       const proMarker = L.marker([proLat, proLng], { icon: redPin }).addTo(map);
       proMarker.bindPopup(`
         <div style="font-family: system-ui, sans-serif; padding: 4px; min-width: 180px;">
-          <strong style="color: #DC2626; font-size: 13px;">🔴 ${pro.name}</strong>
-          <p style="margin: 4px 0 0; color: #475569; font-size: 11px;">${pro.address || `${pro.city} — ${pro.neighborhood}`}</p>
-          ${serviceTitle ? `<p style="margin: 4px 0 0; color: #0284c7; font-size: 10px; font-weight: bold;">Prestation : ${serviceTitle}</p>` : ''}
+          <strong style="color: #DC2626; font-size: 13px;">${escapeHtml(pro.name)}</strong>
+          <p style="margin: 4px 0 0; color: #475569; font-size: 11px;">${escapeHtml(pro.address || `${pro.city} — ${pro.neighborhood}`)}</p>
+          ${serviceTitle ? `<p style="margin: 4px 0 0; color: #0284c7; font-size: 10px; font-weight: bold;">Prestation : ${escapeHtml(serviceTitle)}</p>` : ''}
         </div>
       `);
 
@@ -136,7 +163,7 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
           html: `
             <div style="position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
               <div style="background: #2563EB; color: white; border: 2.5px solid white; box-shadow: 0 4px 14px rgba(37,99,235,0.5); padding: 5px 10px; border-radius: 9999px; font-weight: 800; font-size: 11px; white-space: nowrap; display: flex; align-items: center; gap: 4px;">
-                <span>🔵 Vous êtes ici</span>
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:4px;"></span>Vous êtes ici
               </div>
               <div style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #2563EB;"></div>
               <div style="position: absolute; bottom: -4px; width: 12px; height: 12px; background: rgba(37,99,235,0.4); border-radius: 50%; animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
@@ -149,7 +176,7 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
         const userMarker = L.marker([userLocation.lat, userLocation.lng], { icon: bluePin }).addTo(map);
         userMarker.bindPopup(`
           <div style="font-family: system-ui, sans-serif; padding: 4px;">
-            <strong style="color: #2563EB; font-size: 12px;">🔵 Votre Position Actuelle</strong>
+            <strong style="color: #2563EB; font-size: 12px;">Votre Position Actuelle</strong>
             <p style="margin: 3px 0 0; color: #64748b; font-size: 11px;">Point de départ calculé</p>
           </div>
         `);
@@ -181,7 +208,9 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
     }, 150);
 
     return () => {
+      cancelled = true;
       clearTimeout(timer);
+      if (tileFallbackTimer !== undefined) window.clearTimeout(tileFallbackTimer);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -199,10 +228,10 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-70 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-y-auto overscroll-contain flex flex-col max-h-[92vh]">
         
         {/* Top Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-[#023523] via-[#005C3E] to-[#01412B] text-white flex items-start justify-between gap-3">
+        <div className="shrink-0 p-4 sm:p-5 bg-gradient-to-r from-[#023523] via-[#005C3E] to-[#01412B] text-white flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-[#E5A910] shrink-0 border border-white/20">
               <MapPin className="w-6 h-6" />
@@ -238,39 +267,49 @@ export const LocationMapModal: React.FC<LocationMapModalProps> = ({
         </div>
 
         {/* Legend bar for the 2 Markers */}
-        <div className="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700 flex-wrap gap-2">
+        <div className="shrink-0 px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700 flex-wrap gap-2">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-red-600 border border-white shadow-xs inline-block" />
-              <span>🔴 Entreprise : {pro.name}</span>
+              <span>Entreprise : {pro.name}</span>
             </span>
-            <span className="flex items-center gap-1.5">
+            {userLocation && <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-blue-600 border border-white shadow-xs inline-block" />
-              <span>🔵 Votre Position Actuelle</span>
-            </span>
+              <span>Votre position actuelle</span>
+            </span>}
           </div>
 
-          {distanceKm !== null && (
-            <span className="text-blue-700 font-extrabold">
-              Itinéraire tracé (~{distanceKm} km)
-            </span>
-          )}
+          <button type="button" onClick={requestUserLocation} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <Navigation className="h-3.5 w-3.5" />
+            {userLocation ? 'Actualiser ma position' : 'Me localiser'}
+          </button>
         </div>
+        {geoError && <p role="status" className="border-b border-slate-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">{geoError}</p>}
 
         {/* Interactive Map Canvas Container */}
-        <div className="relative w-full h-72 sm:h-96 bg-slate-100 border-b border-slate-200">
-          <div ref={mapContainerRef} className="w-full h-full z-10" />
+        <div className="relative w-full h-64 sm:h-80 shrink-0 bg-[#e9ede8] border-b border-slate-200">
+          <div ref={mapContainerRef} className="absolute inset-0 z-10" />
+          {mapTilesBlocked && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#eef2ef]/90 p-4 text-center">
+              <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
+                <MapPin className="mx-auto h-8 w-8 text-[#155b40]" />
+                <p className="mt-2 text-sm font-semibold text-slate-900">La carte de fond est bloquée</p>
+                <p className="mt-1 text-xs text-slate-600">La carte ne répond pas sur ce réseau. L’adresse et l’itinéraire externe restent disponibles.</p>
+                <a href={googleMapsSearchUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg bg-[#155b40] px-3 py-2 text-xs font-semibold text-white">Voir sur Google Maps</a>
+              </div>
+            </div>
+          )}
 
           {/* Quick coordinates readout */}
           <div className="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 shadow-md text-xs text-slate-700 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="font-bold text-slate-900">GPS Entreprise :</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span className="font-bold text-slate-900">Position de l’entreprise :</span>
             <span className="font-mono text-slate-500 text-[11px]">{proLat.toFixed(4)}, {proLng.toFixed(4)}</span>
           </div>
         </div>
 
         {/* Modal Bottom Actions & Details */}
-        <div className="p-4 sm:p-5 bg-white space-y-4">
+        <div className="shrink-0 p-4 sm:p-5 bg-white space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
             <div className="space-y-0.5">
               <p className="font-bold text-slate-900 flex items-center gap-1.5">

@@ -44,7 +44,7 @@ export const WeeklyFeedbackModal: React.FC = () => {
   if (!isWeeklyFeedbackOpen) return null;
 
   const aspectOptions = [
-    'Vendeurs vérifiés par CNI',
+    'Vendeurs vérifiés avec une pièce d’identité',
     'Paiement Mobile Money (+237)',
     'Cartes géolocalisées',
     'Rapidité du site',
@@ -157,7 +157,7 @@ export const WeeklyFeedbackModal: React.FC = () => {
                 })}
               </div>
               <p className="text-xs font-black text-slate-800">
-                {rating === 5 ? '🌟 Exceptionnel !' : rating === 4 ? '👍 Très bien' : rating === 3 ? '👌 Moyen' : '⚠️ À améliorer'}
+                {rating === 5 ? 'Exceptionnel !' : rating === 4 ? 'Très bien' : rating === 3 ? 'Moyen' : 'À améliorer'}
               </p>
             </div>
 

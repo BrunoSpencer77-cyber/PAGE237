@@ -15,9 +15,28 @@ import {
   rankProfessionalsWithPython, evaluateAntiFraudWithPython, initiateMomoPayment 
 } from '../services/pythonApi';
 import { soundManager } from '../utils/audioNotification';
-import { auth, db, syncUserWithFirestore, SUPER_ADMIN_EMAIL } from '../config/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, updateDoc, collection, addDoc, setDoc, onSnapshot, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
+import { supabase, loadProfile, logOutUser, becomeProfessional } from '../config/supabase';
+
+const mapConversationRow = (row: any): Conversation => ({
+  id: row.id,
+  participantIds: row.participant_ids || [],
+  participantNames: row.participant_names || {},
+  participantAvatars: row.participant_avatars || {},
+  participantRoles: row.participant_roles || {},
+  professionalId: row.professional_id || undefined,
+  lastMessageText: row.last_message_text || '',
+  lastMessageAt: row.last_message_at || new Date().toISOString(),
+  unreadCount: row.unread_count ?? 0
+});
+
+const mapMessageRow = (row: any): Message => ({
+  id: row.id,
+  conversationId: row.conversation_id,
+  senderId: row.sender_id,
+  senderName: row.sender_name || '',
+  text: row.text,
+  createdAt: row.created_at || new Date().toISOString()
+});
 
 interface AppContextType {
   currentUser: User | null;
@@ -158,7 +177,7 @@ interface AppContextType {
   checkEnterpriseNameSimilarity: (name: string, excludeProId?: string) => { isAllowed: boolean; similarName?: string; similarityScore: number };
   updateProSensitiveInfo: (proId: string, updates: Partial<Professional>) => { requiresReverification: boolean; feeWaived: boolean; message: string };
 
-  // Rule 5: CNI Photos Encryption with PIN 0606
+  // Rule 5: document d'identité Photos Encryption with PIN 0606
   isCniUnlocked: boolean;
   cniPinError: string | null;
   unlockCniWithPin: (pin: string) => boolean;
@@ -186,7 +205,7 @@ interface AppContextType {
   setIsRegisterEnterpriseModalOpen: (open: boolean) => void;
   registerNewEnterprise: (data: Partial<Professional>) => { success: boolean; pro?: Professional; error?: string };
 
-  // CNI KYC Approval Workflow (Manual approval by Super Admin before payment)
+  // dossier de vérification d’identité Approval Workflow (Manual approval by Super Admin before payment)
   adminApproveVerificationKyc: (proId: string) => void;
   adminRejectVerificationKyc: (proId: string, reason: string) => void;
   payVerificationFee: (proId: string, paymentMethod: 'MTN_MOMO' | 'ORANGE_MONEY', phone: string) => Promise<{ success: boolean; transactionRef?: string; error?: string }>;
@@ -243,90 +262,112 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedProId, setSelectedProId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [authUid, setAuthUid] = useState<string | null>(null);
 
-  // Sync Firebase Auth session with Firestore on boot
+  // Restore the Supabase session on load and keep the app state in sync with auth.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (fbUser) {
-        try {
-          const synced = await syncUserWithFirestore(fbUser, 'email');
-          setCurrentUser({
-            id: synced.uid,
-            email: synced.email,
-            displayName: synced.displayName,
-            role: synced.role,
-            phoneNumber: synced.phoneNumber,
-            photoURL: synced.photoURL,
-            isVerified: fbUser.emailVerified || true,
-            createdAt: new Date().toISOString()
-          });
-        } catch (err) {
-          console.warn('Sync auth user on state change error:', err);
-        }
-      } else {
+    if (!supabase) return;
+    const client = supabase;
+    let active = true;
+
+    const syncSession = async (user: import('@supabase/supabase-js').User | null) => {
+      if (!active) return;
+      if (!user) {
+        setAuthUid(null);
         setCurrentUser(null);
+        return;
       }
+      try {
+        const profile = await loadProfile(user);
+        if (!active) return;
+        setAuthUid(profile.uid);
+        setCurrentUser({
+          id: profile.uid,
+          email: profile.email,
+          displayName: profile.displayName,
+          role: profile.role,
+          phoneNumber: profile.phoneNumber,
+          photoURL: profile.photoURL,
+          coverURL: profile.coverURL,
+          isVerified: true,
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn('Impossible de synchroniser la session Supabase:', err);
+      }
+    };
+
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      // Defer profile queries until the auth callback has returned.
+      setTimeout(() => { void syncSession(session?.user || null); }, 0);
     });
-    return () => unsubscribe();
+    void client.auth.getSession().then(({ data }) => syncSession(data.session?.user || null));
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
-  // Synchronisation temps réel des conversations du compte connecté.
+  // Read conversations and messages from Supabase and refresh on database changes.
   useEffect(() => {
-    const uid = auth.currentUser?.uid;
-    if (!db || !uid || currentUser?.id !== uid) {
+    if (!supabase || !authUid || currentUser?.id !== authUid) {
       setConversations([]);
       setMessages([]);
       return;
     }
+    const client = supabase;
+    let cancelled = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const conversationsQuery = query(
-      collection(db, 'conversations'),
-      where('participantIds', 'array-contains', uid)
-    );
-    const unsubscribeConversations = onSnapshot(conversationsQuery, (snapshot) => {
-      const rows: Conversation[] = snapshot.docs.map((item) => {
-        const data = item.data();
-        const lastMessageAt = data.lastMessageAt?.toDate
-          ? data.lastMessageAt.toDate().toISOString()
-          : (typeof data.lastMessageAt === 'string' ? data.lastMessageAt : new Date().toISOString());
-        return { ...data, id: item.id, lastMessageAt } as Conversation;
-      });
-      rows.sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+    const refresh = async () => {
+      const { data: conversationRows, error } = await client
+        .from('conversations')
+        .select('*')
+        .contains('participant_ids', [authUid])
+        .order('last_message_at', { ascending: false });
+      if (error) {
+        console.warn('Erreur de synchronisation des conversations:', error);
+        return;
+      }
+      if (cancelled) return;
+      const rows = (conversationRows || []).map(mapConversationRow);
       setConversations(rows);
-    }, (error) => console.warn('Erreur de synchronisation des conversations:', error));
+      if (rows.length === 0) {
+        setMessages([]);
+        return;
+      }
 
-    return () => unsubscribeConversations();
-  }, [currentUser?.id]);
+      const { data: messageRows, error: messageError } = await client
+        .from('messages')
+        .select('*')
+        .in('conversation_id', rows.map((conversation) => conversation.id))
+        .order('created_at', { ascending: true });
+      if (messageError) {
+        console.warn('Erreur de synchronisation des messages:', messageError);
+        return;
+      }
+      if (!cancelled) setMessages((messageRows || []).map(mapMessageRow));
+    };
 
-  // Écoute les messages uniquement dans les conversations auxquelles l'utilisateur participe.
-  useEffect(() => {
-    const uid = auth.currentUser?.uid;
-    if (!db || !uid || currentUser?.id !== uid || conversations.length === 0) {
-      setMessages([]);
-      return;
-    }
-    const messageRows = new Map<string, Message>();
-    const unsubscribers = conversations.map((conversation) => {
-      const messagesQuery = query(
-        collection(db, 'conversations', conversation.id, 'messages'),
-        orderBy('createdAt', 'asc')
-      );
-      return onSnapshot(messagesQuery, (snapshot) => {
-        for (const [key, value] of messageRows.entries()) {
-          if (value.conversationId === conversation.id) messageRows.delete(key);
-        }
-        snapshot.docs.forEach((item) => {
-          const data = item.data();
-          const createdAt = data.createdAt?.toDate
-            ? data.createdAt.toDate().toISOString()
-            : (typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString());
-          messageRows.set(item.id, { ...data, id: item.id, conversationId: conversation.id, createdAt } as Message);
-        });
-        setMessages(Array.from(messageRows.values()).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-      }, (error) => console.warn('Erreur de synchronisation des messages:', error));
-    });
-    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [currentUser?.id, conversations]);
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void refresh(); }, 150);
+    };
+
+    void refresh();
+    const channel = client
+      .channel(`chat-${authUid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, scheduleRefresh)
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void client.removeChannel(channel);
+    };
+  }, [authUid, currentUser?.id]);
 
   // Data states
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
@@ -431,7 +472,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   ]);
 
-  // Les conversations et messages proviennent exclusivement de Firestore.
+  // Les conversations et messages proviennent exclusivement de Supabase.
   // Aucun échange de démonstration n'est affiché aux utilisateurs connectés.
   // Chat Drawer & active contact state
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
@@ -539,6 +580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const switchRole = (role: UserRole) => {
     if (role === 'VISITOR') {
       setCurrentUser(null);
+      void logOutUser();
     } else {
       setCurrentUser(DEMO_USERS[role]);
     }
@@ -776,23 +818,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const replyToReview = async (reviewId: string, reply: string) => {
     setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, proReply: reply } : r));
     try {
-      if (db && currentUser) {
-        await addDoc(collection(db, 'avis', reviewId, 'reponses'), {
+      if (supabase && currentUser && authUid && currentUser.id === authUid) {
+        const { error } = await supabase.from('review_replies').insert({
+          review_id: reviewId,
           reply,
-          responderUid: currentUser.id,
-          responderName: currentUser.displayName,
-          createdAt: new Date().toISOString()
+          responder_uid: currentUser.id,
+          responder_name: currentUser.displayName
         });
+        if (error) throw error;
       }
     } catch (e) {
-      console.warn('Could not persist reply to Firestore', e);
+      console.warn('Impossible d’enregistrer la réponse à l’avis dans Supabase', e);
     }
   };
 
-  // Envoi réel : les messages sont enregistrés dans la sous-collection Firestore.
+  // Envoi réel : les messages sont enregistrés dans Supabase.
   const sendMessage = async (convoId: string, text: string, targetProId?: string) => {
-    const uid = auth.currentUser?.uid;
-    if (!db || !uid || !currentUser || currentUser.id !== uid) {
+    const uid = authUid;
+    if (!supabase || !uid || !currentUser || currentUser.id !== uid) {
       console.warn('Connectez-vous pour envoyer un message.');
       return;
     }
@@ -814,45 +857,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const contactId = targetPro?.userId || activeChatRecipient?.id;
       if (!contactId || contactId === uid) return;
       const contactName = targetPro?.name || activeChatRecipient?.name || 'Contact';
-      const conversationRef = doc(collection(db, 'conversations'));
-      const newConversation: Omit<Conversation, 'id'> = {
-        participantIds: [uid, contactId],
-        participantNames: { [uid]: currentUser.displayName, [contactId]: contactName },
-        participantAvatars: { [uid]: currentUser.photoURL || '', [contactId]: targetPro?.logoUrl || activeChatRecipient?.avatar || '' },
-        participantRoles: { [uid]: currentUser.role, [contactId]: targetPro ? 'PROFESSIONAL' : (activeChatRecipient?.role || 'UTILISATEUR') },
-        professionalId: targetProId,
-        lastMessageText: '',
-        lastMessageAt: new Date().toISOString(),
-        unreadCount: 0
-      };
-      try {
-        await setDoc(conversationRef, {
-          ...newConversation,
-          lastMessageAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
-        conversation = { ...newConversation, id: conversationRef.id };
-      } catch (error) {
-        console.error('Impossible de créer la conversation:', error);
+      const { data: created, error: createError } = await supabase
+        .from('conversations')
+        .insert({
+          participant_ids: [uid, contactId],
+          participant_names: { [uid]: currentUser.displayName, [contactId]: contactName },
+          participant_avatars: { [uid]: currentUser.photoURL || '', [contactId]: targetPro?.logoUrl || activeChatRecipient?.avatar || '' },
+          participant_roles: { [uid]: currentUser.role, [contactId]: targetPro ? 'PROFESSIONAL' : (activeChatRecipient?.role || 'UTILISATEUR') },
+          professional_id: targetProId || null,
+          last_message_text: ''
+        })
+        .select()
+        .single();
+      if (createError || !created) {
+        console.error('Impossible de créer la conversation:', createError);
         return;
       }
+      conversation = mapConversationRow(created);
+      setConversations(prev => [conversation!, ...prev.filter(item => item.id !== conversation!.id)]);
     }
 
-    if (!text.trim()) return;
+    const cleanText = text.trim();
+    if (!cleanText) return;
     try {
-      await addDoc(collection(db, 'conversations', conversation.id, 'messages'), {
-        conversationId: conversation.id,
-        senderId: uid,
-        senderName: currentUser.displayName,
-        text: text.trim(),
-        createdAt: serverTimestamp()
-      });
-      await updateDoc(doc(db, 'conversations', conversation.id), {
-        lastMessageText: text.trim(),
-        lastMessageAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
+      const { data: inserted, error: insertError } = await supabase
+        .from('messages')
+        .insert({
+          conversation_id: conversation.id,
+          sender_id: uid,
+          sender_name: currentUser.displayName,
+          text: cleanText
+        })
+        .select()
+        .single();
+      if (insertError) throw insertError;
+
+      const nowIso = new Date().toISOString();
+      const { error: updateError } = await supabase
+        .from('conversations')
+        .update({ last_message_text: cleanText, last_message_at: nowIso, updated_at: nowIso })
+        .eq('id', conversation.id);
+      if (updateError) throw updateError;
+
+      const conversationId = conversation.id;
+      if (inserted) setMessages(prev => prev.some(message => message.id === inserted.id) ? prev : [...prev, mapMessageRow(inserted)]);
+      setConversations(prev => prev.map(item => item.id === conversationId
+        ? { ...item, lastMessageText: cleanText, lastMessageAt: nowIso }
+        : item));
     } catch (error) {
       console.error('Échec de l’envoi du message:', error);
     }
@@ -925,10 +976,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationDocuments: docs
       } : p
     ));
-    addAudit('SUBMIT_VERIFICATION', 'PROFESSIONAL', proId, 'Documents d\'immatriculation RCCM & CNI soumis pour examen');
+    addAudit('SUBMIT_VERIFICATION', 'PROFESSIONAL', proId, "Documents d’immatriculation RCCM et pièce d’identité soumis pour examen");
   };
 
-  // Anti-fraud CNI verification submission: Dossier soumis, en attente d'approbation manuelle du Super Admin
+  // Anti-fraud vérification d’identité submission: Dossier soumis, en attente d'approbation manuelle du Super Admin
   const submitAntiFraudVerification = async (
     proId: string, 
     data: { 
@@ -964,7 +1015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return p;
     }));
 
-    addAudit('SUBMIT_CNI_VERIFICATION', 'PROFESSIONAL', proId, `Dossier CNI soumis pour ${data.cniFullName} (${data.cniNumber}) en attente d'approbation manuelle du Super Admin`);
+    addAudit('SUBMIT_CNI_VERIFICATION', 'PROFESSIONAL', proId, `Dossier d’identité soumis pour ${data.cniFullName} (${data.cniNumber}) en attente d'approbation manuelle du Super Admin`);
     return { success: true };
   };
 
@@ -981,7 +1032,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return p;
     }));
-    addAudit('APPROVE_KYC_DOSSIER', 'SUPER_ADMIN', proId, `Dossier CNI approuvé par le Super Admin. Paiement débloqué pour le vendeur.`);
+    addAudit('APPROVE_KYC_DOSSIER', 'SUPER_ADMIN', proId, `Dossier d’identité approuvé par le Super Admin. Paiement débloqué pour le vendeur.`);
   };
 
   // Super Admin rejects KYC dossier
@@ -999,7 +1050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return p;
     }));
-    addAudit('REJECT_KYC_DOSSIER', 'SUPER_ADMIN', proId, `Dossier CNI rejeté par le Super Admin : ${reason}`);
+    addAudit('REJECT_KYC_DOSSIER', 'SUPER_ADMIN', proId, `Dossier d’identité rejeté par le Super Admin : ${reason}`);
   };
 
   // Seller pays verification fee AFTER Super Admin manual approval
@@ -1012,7 +1063,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!targetPro) return { success: false, error: 'Entreprise introuvable' };
 
     if (!targetPro.kycApprovedByAdmin) {
-      return { success: false, error: 'Votre dossier CNI doit d\'abord être approuvé par le Super Admin avant de procéder au paiement.' };
+      return { success: false, error: 'Votre dossier d’identité doit d\'abord être approuvé par le Super Admin avant de procéder au paiement.' };
     }
 
     // Rule: First 20 administrators have FREE verification
@@ -1160,15 +1211,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       address: data.address || `${data.city}, Cameroun`,
       phone: data.phone || currentUser?.phoneNumber || '+237 6 00 00 00 00',
       whatsapp: data.whatsapp || data.phone || currentUser?.phoneNumber || '+237 6 00 00 00 00',
-      email: data.email || currentUser?.email || 'contact@page237.cm',
+      email: data.email || currentUser?.email || 'page237cm@gmail.com',
       logoUrl: data.logoUrl || 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=300&h=300&fit=crop&q=80',
       coverUrl: data.coverUrl || 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1200&h=400&fit=crop&q=80',
       verificationStatus: check.requiresAdminApproval ? 'UNDER_REVIEW' : 'NOT_SUBMITTED',
       isVerified: false,
       rating: 5.0,
       reviewCount: 0,
-      planTier: 'plan_3000',
-      badgeMetal: 'BRONZE',
+      planTier: data.planTier || 'plan_3000',
+      badgeMetal: data.badgeMetal,
       businessHours: data.businessHours || 'Lun - Sam : 08h00 - 18h30',
       services: data.services || [
         {
@@ -1195,6 +1246,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // through a trusted administrative process.
     if (currentUser && currentUser.role === 'CLIENT') {
       setCurrentUser(prev => prev ? { ...prev, role: 'PROFESSIONAL' } : null);
+      if (authUid && currentUser.id === authUid) void becomeProfessional();
     }
 
     addAudit('REGISTER_ENTERPRISE', 'PROFESSIONAL', newProId, `Nouvelle entreprise inscrite : ${newPro.name} (Rang : ${orderIndex})`);
@@ -1241,26 +1293,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setSupportTickets(prev => [newTicket, ...prev]);
 
-    // Persist in Firestore assistances collection
+    // Persist in Supabase assistances table for authenticated users.
     try {
-      if (db) {
-        addDoc(collection(db, 'assistances'), {
-          from: currentUser.id,
-          senderName: data.senderName,
-          senderEmail: data.senderEmail,
-          senderPhone: data.senderPhone,
-          entrepriseId: data.proId || userPro?.id || '',
-          entrepriseName: data.proName || userPro?.name || '',
+      if (supabase && authUid && currentUser.id === authUid) {
+        void supabase.from('assistances').insert({
+          from_uid: currentUser.id,
+          sender_name: data.senderName,
+          sender_email: data.senderEmail,
+          sender_phone: data.senderPhone,
+          entreprise_id: data.proId || userPro?.id || '',
+          entreprise_name: data.proName || userPro?.name || '',
           category: data.category,
           subject: data.subject,
           message: data.message,
           statut: 'en_attente',
-          abonnement: tier,
-          createdAt: new Date().toISOString()
-        }).catch(err => console.warn('Firestore assistances write error', err));
+          abonnement: tier
+        }).then(({ error }) => {
+          if (error) console.warn('Erreur d’enregistrement de l’assistance dans Supabase', error);
+        });
       }
     } catch (e) {
-      console.warn('Firestore assistances error', e);
+      console.warn('Erreur d’enregistrement de l’assistance dans Supabase', e);
     }
 
     addAudit('CREATE_SUPPORT_TICKET', 'SUPPORT', newTicket.id, `Ticket créé par ${data.senderName} (${tier}) : ${data.subject}`);
@@ -1354,7 +1407,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     soundManager.playMessageChime();
     setActiveNotification({
       id: `notif-broadcast-${Date.now()}`,
-      title: `📢 Diffusion Générale: ${title}`,
+      title: `Diffusion générale : ${title}`,
       message: content,
       fromName: 'Super Admin PAGE_237'
     });
@@ -1412,7 +1465,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     soundManager.playMessageChime();
     setActiveNotification({
       id: `notif-contract-${Date.now()}`,
-      title: '💼 Proposition de Contrat Partenaire (5% Commission)',
+      title: 'Proposition de contrat partenaire (5 % de commission)',
       message: 'Le Super Admin vous propose un contrat de partenariat à 5% de commission par vente sans abonnement mensuel.',
       fromName: 'Super Admin PAGE_237'
     });
@@ -1442,7 +1495,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       soundManager.playSuccessChime();
       setActiveNotification({
         id: `notif-contract-accepted-${Date.now()}`,
-        title: '✅ Contrat Partenaire 5% Activé',
+        title: 'Contrat partenaire de 5 % activé',
         message: 'Votre contrat de partenariat à 5% est actif. Toutes vos ventes doivent être traitées sur PAGE_237.',
         fromName: 'Système PAGE_237'
       });
@@ -1725,7 +1778,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const perm = await Notification.requestPermission();
       setPushNotificationPermission(perm);
       if (perm === 'granted') {
-        sendPushNotification('🔔 Notifications activées', 'Vous recevrez désormais les alertes de nouveaux messages clients même en arrière-plan !');
+        sendPushNotification('Notifications activées', 'Vous recevrez désormais les alertes de nouveaux messages clients même en arrière-plan !');
         return true;
       }
       return false;
@@ -1904,7 +1957,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Rule 5: CNI Photos Encryption with PIN 0606
+  // Rule 5: document d'identité Photos Encryption with PIN 0606
   const [isCniUnlocked, setIsCniUnlocked] = useState(false);
   const [cniPinError, setCniPinError] = useState<string | null>(null);
 
@@ -1912,10 +1965,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (pin.trim() === '0606') {
       setIsCniUnlocked(true);
       setCniPinError(null);
-      addAudit('UNLOCK_CNI_VAULT', 'SECURITY', 'CNI_VAULT', 'Déchiffrement sécurisé des pièces d\'identité CNI par le Super Admin (PIN 0606 validé)');
+      addAudit('UNLOCK_CNI_VAULT', 'SECURITY', 'CNI_VAULT', 'Déchiffrement sécurisé des pièces d’identité par le Super Admin (PIN 0606 validé)');
       return true;
     } else {
-      setCniPinError('Code PIN de sécurité incorrect. Accès aux CNI cryptées refusé.');
+      setCniPinError('Code PIN de sécurité incorrect. Accès aux documents d’identité chiffrés refusé.');
       return false;
     }
   };
